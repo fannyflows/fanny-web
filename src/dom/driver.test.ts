@@ -1,0 +1,314 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadCatalog } from '../catalog.js';
+import { createRunner } from '../runner/runner.js';
+import { createDomDriver } from './driver.js';
+import { findElements } from './find.js';
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.useRealTimers();
+});
+
+describe('DOM finders', () => {
+  it('prefers extensions.web.selector over text', async () => {
+    document.body.innerHTML = `
+      <button id="css">Wrong</button>
+      <button>Go</button>
+    `;
+    let clicked = '';
+    document.getElementById('css')!.addEventListener('click', () => {
+      clicked = 'css';
+    });
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'tap',
+              name: 'Tap',
+              action: 'ui.tap',
+              params: { text: 'Go' },
+              extensions: { web: { selector: '#css' } },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(clicked).toBe('css');
+  });
+
+  it('matches identifier with a custom test id attribute', () => {
+    document.body.innerHTML = `<button data-qa="save">Save</button>`;
+    const found = findElements(
+      { identifier: 'save' },
+      { root: document, testIdAttribute: 'data-qa' },
+    );
+    expect(found.picked?.textContent).toBe('Save');
+  });
+
+  it('finds nodes inside open shadow roots', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `<button data-testid="inner">Inner</button>`;
+    const found = findElements(
+      { identifier: 'inner' },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    expect(found.picked?.textContent).toBe('Inner');
+  });
+
+  it('reports Flutter-only finders as unsupported', async () => {
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'tap',
+              name: 'Tap',
+              action: 'ui.tap',
+              params: { key: 'save' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('fail');
+    expect(result.error).toMatch(/unsupported/i);
+    expect(result.error).toMatch(/key/);
+  });
+});
+
+describe('DOM actions', () => {
+  it('fires input and change for enterText', async () => {
+    document.body.innerHTML = `<input data-testid="email" />`;
+    const input = document.querySelector('input')!;
+    const events: string[] = [];
+    input.addEventListener('input', () => events.push('input'));
+    input.addEventListener('change', () => events.push('change'));
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'type',
+              name: 'Type',
+              action: 'ui.enterText',
+              params: { identifier: 'email', text: 'a@b.c' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(input.value).toBe('a@b.c');
+    expect(events).toEqual(['input', 'change']);
+  });
+
+  it('masks password values in results and hooks', async () => {
+    document.body.innerHTML = `<input data-testid="pw" type="password" />`;
+    const seen: string[] = [];
+    const runner = createRunner({
+      enabled: true,
+      dom: true,
+      hooks: {
+        onStepEnd: (e) => {
+          seen.push(JSON.stringify(e.result));
+        },
+      },
+    });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'type',
+              name: 'Type',
+              action: 'ui.enterText',
+              params: { identifier: 'pw', text: 's3cret' },
+              extract: { typed: 'text' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(result.steps[0]!.result.text).toBe('***');
+    expect(result.steps[0]!.resolvedParams.text).toBe('***');
+    expect(result.vars.typed).toBe('***');
+    expect(seen.join('\n')).not.toContain('s3cret');
+    expect((document.querySelector('input') as HTMLInputElement).value).toBe(
+      's3cret',
+    );
+  });
+
+  it('hideKeyboard blurs the active element', async () => {
+    document.body.innerHTML = `<input data-testid="field" />`;
+    const input = document.querySelector('input')!;
+    input.focus();
+    expect(document.activeElement).toBe(input);
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [{ id: 'hide', name: 'Hide', action: 'ui.hideKeyboard' }],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(document.activeElement).not.toBe(input);
+  });
+
+  it('back calls history.back', async () => {
+    const spy = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [{ id: 'back', name: 'Back', action: 'ui.back' }],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('when.visible skips when the finder is missing', async () => {
+    document.body.innerHTML = `<p>Hello</p>`;
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'gated',
+              name: 'Gated',
+              action: 'ui.waitFor',
+              params: { text: 'Hello' },
+              when: { visible: { text: 'Nope' }, timeoutSeconds: 0 },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.steps[0]!.outcome).toBe('skipped');
+  });
+
+  it('when timeoutSeconds defaults to a single check', async () => {
+    document.body.innerHTML = `<p>Hello</p>`;
+    const runner = createRunner({ enabled: true, dom: true });
+    const started = Date.now();
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'gated',
+              name: 'Gated',
+              action: 'ui.waitFor',
+              params: { text: 'Hello' },
+              when: { visible: { text: 'Missing' } },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.steps[0]!.outcome).toBe('skipped');
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('repeat.whileVisible allows zero iterations and treats max as success', async () => {
+    document.body.innerHTML = `<button id="go">Go</button>`;
+    let taps = 0;
+    document.getElementById('go')!.addEventListener('click', () => {
+      taps++;
+    });
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'none',
+              name: 'None',
+              action: 'ui.tap',
+              params: { text: 'Go' },
+              repeat: { whileVisible: { text: 'Absent' } },
+            },
+            {
+              id: 'cap',
+              name: 'Cap',
+              action: 'ui.tap',
+              params: { text: 'Go' },
+              repeat: { whileVisible: { text: 'Go' }, max: 2 },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(result.steps[0]!.result.iterations).toBe(0);
+    expect(result.steps[1]!.result.iterations).toBe(2);
+    expect(taps).toBe(2);
+  });
+
+  it('times out waits with fake timers', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<p>Other</p>`;
+    const driver = createDomDriver({ pollInterval: 20, defaultTimeout: 0.05 });
+    const runner = createRunner({ enabled: true, dom: driver });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'wait',
+              name: 'Wait',
+              action: 'ui.waitFor',
+              params: { text: 'Ready', timeoutSeconds: 0.05 },
+            },
+          ],
+        },
+      ],
+    });
+    const pending = runner.runFlow('main', { catalog });
+    await vi.advanceTimersByTimeAsync(80);
+    const result = await pending;
+    expect(result.status).toBe('fail');
+    expect(result.error).toMatch(/Timed out/i);
+  });
+});

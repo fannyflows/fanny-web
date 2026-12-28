@@ -9,6 +9,13 @@ import { expandFlow } from '../expand.js';
 import { FANNY_FLOW_FORMAT_VERSION } from '../format.js';
 import { interpolate } from '../interpolate.js';
 import { createRandom, freshSeed } from '../random.js';
+import {
+  createDomDriver,
+  HUMAN_GATED_UI_ACTIONS,
+  type CreatedDomDriver,
+} from '../dom/driver.js';
+import type { DomDriver, DomDriverOptions } from '../dom/types.js';
+import { PASSWORD_MASK } from '../dom/visible.js';
 import type { FannyCatalog, FannyFlow, FannyStep } from '../types.js';
 import {
   ActionRegistry,
@@ -49,6 +56,36 @@ function nowMs(): number {
   return Date.now();
 }
 
+function abortError(): Error {
+  const err = new Error('The operation was aborted.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    return Promise.reject(
+      signal.reason instanceof Error ? signal.reason : abortError(),
+    );
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(signal.reason instanceof Error ? signal.reason : abortError());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 function isAbortError(error: unknown): boolean {
   return (
     (error instanceof Error && error.name === 'AbortError') ||
@@ -71,11 +108,10 @@ async function withDeadline<T>(
 ): Promise<T> {
   if (deadlineMs == null || deadlineMs <= 0) {
     if (parent?.aborted) {
-      throw parent.reason instanceof Error
-        ? parent.reason
-        : new DOMException('The operation was aborted.', 'AbortError');
+      throw parent.reason instanceof Error ? parent.reason : abortError();
     }
-    return work(parent ?? new AbortController().signal);
+    if (!parent) return work(new AbortController().signal);
+    return await raceAbort(work(parent), parent);
   }
 
   const controller = new AbortController();
@@ -100,7 +136,9 @@ async function withDeadline<T>(
   });
 
   try {
-    return await Promise.race([work(controller.signal), timeout]);
+    const running = work(controller.signal);
+    const raced = parent ? raceAbort(running, parent) : running;
+    return await Promise.race([raced, timeout]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     if (parent) parent.removeEventListener('abort', onParentAbort);
@@ -138,6 +176,12 @@ export function createRunner(options: CreateRunnerOptions): FannyRunner {
   const defaultCatalog = options.catalog;
   const defaultSeed = options.seed;
   const globalTimeoutSeconds = options.stepTimeoutSeconds;
+  const driver = resolveDriver(options.dom);
+  if (driver) {
+    for (const [name, handler] of Object.entries(driver.handlers)) {
+      if (!registry.has(name)) registry.register(name, handler);
+    }
+  }
 
   const runner: FannyRunner = {
     enabled: options.enabled,
@@ -164,11 +208,43 @@ export function createRunner(options: CreateRunnerOptions): FannyRunner {
         confirmMutating,
         defaultSeed,
         globalTimeoutSeconds,
+        driver,
       });
     },
   };
 
   return runner;
+}
+
+function resolveDriver(
+  dom: boolean | DomDriver | DomDriverOptions | undefined,
+): CreatedDomDriver | undefined {
+  if (dom == null || dom === false) return undefined;
+  if (dom === true) return createDomDriver();
+  if (typeof dom === 'object' && 'handlers' in dom && 'probe' in dom) {
+    return dom as CreatedDomDriver;
+  }
+  return createDomDriver(dom as DomDriverOptions);
+}
+
+function maskSensitive(
+  params: Record<string, unknown>,
+  result: Record<string, unknown>,
+): {
+  params: Record<string, unknown>;
+  result: Record<string, unknown>;
+} {
+  if (result.sensitive !== true) return { params, result };
+  const maskedParams = { ...params };
+  if ('text' in maskedParams) maskedParams.text = PASSWORD_MASK;
+  const maskedResult = { ...result };
+  if ('text' in maskedResult) maskedResult.text = PASSWORD_MASK;
+  if (Array.isArray(maskedResult.texts)) {
+    maskedResult.texts = (maskedResult.texts as unknown[]).map(
+      () => PASSWORD_MASK,
+    );
+  }
+  return { params: maskedParams, result: maskedResult };
 }
 
 async function runFlowInternal(args: {
@@ -182,6 +258,7 @@ async function runFlowInternal(args: {
   confirmMutating: ConfirmMutatingAction | undefined;
   defaultSeed: number | undefined;
   globalTimeoutSeconds: number | undefined;
+  driver: CreatedDomDriver | undefined;
 }): Promise<FlowRunResult> {
   const started = nowMs();
   const signal = args.runOptions.signal;
@@ -346,9 +423,25 @@ async function runFlowInternal(args: {
     return j;
   };
 
-  const evaluateWhen = (
+  const interpolateFinder = (
+    finder: Record<string, unknown> | undefined,
     step: FannyStep,
-  ): { skip: boolean; message?: string; skipGroup?: boolean } => {
+    where: string,
+  ): Record<string, unknown> => {
+    if (!finder) return {};
+    return interpolate(finder, {
+      vars,
+      steps: stepExtracts,
+      timestamp,
+      random,
+      where: `${where} of step "${step.id}"`,
+    }) as Record<string, unknown>;
+  };
+
+  const evaluateWhen = async (
+    step: FannyStep,
+    gateSignal: AbortSignal | undefined,
+  ): Promise<{ skip: boolean; message?: string; skipGroup?: boolean }> => {
     const gate = step.when;
     if (!gate) return { skip: false };
 
@@ -377,11 +470,28 @@ async function runFlowInternal(args: {
     }
 
     if (hasVisible || hasNotVisible) {
-      // Finder gates need the DOM driver.
+      if (!args.driver) {
+        return {
+          skip: true,
+          message:
+            'Skipped: when.visible / when.notVisible is not available without the web DOM driver',
+          skipGroup: gate.skipGroup === true,
+        };
+      }
+      const raw = (hasVisible ? gate.visible : gate.notVisible) as Record<
+        string,
+        unknown
+      >;
+      const finder = interpolateFinder(raw, step, 'the "when" finder');
+      const met = await args.driver.probe(finder, {
+        expectVisible: hasVisible,
+        timeoutSeconds: gate.timeoutSeconds ?? 0,
+        signal: gateSignal,
+      });
+      if (met) return { skip: false };
       return {
         skip: true,
-        message:
-          'Skipped: when.visible / when.notVisible is not available without the web DOM driver',
+        message: 'Skipped: when not met',
         skipGroup: gate.skipGroup === true,
       };
     }
@@ -447,9 +557,30 @@ async function runFlowInternal(args: {
       return { ...last, iterations: times };
     }
 
-    throw new Error(
-      `Step "${step.id}" repeat.whileVisible is not available without the web DOM driver`,
+    if (!args.driver) {
+      throw new Error(
+        `Step "${step.id}" repeat.whileVisible is not available without the web DOM driver`,
+      );
+    }
+    const whileFinder = interpolateFinder(
+      repeat.whileVisible as Record<string, unknown>,
+      step,
+      'the "repeat" finder',
     );
+    const max = repeat.max != null && repeat.max >= 1 ? repeat.max : 20;
+    let last: Record<string, unknown> = {};
+    let iterations = 0;
+    while (iterations < max) {
+      const stillVisible = await args.driver.probe(whileFinder, {
+        expectVisible: true,
+        timeoutSeconds: 0,
+        signal: attemptSignal,
+      });
+      if (!stillVisible) break;
+      last = await Promise.resolve(registered.handler(resolvedParams, ctx));
+      iterations++;
+    }
+    return { ...last, iterations };
   };
 
   const runStepOnce = async (
@@ -523,7 +654,7 @@ async function runFlowInternal(args: {
     }
 
     // 2. when
-    const whenResult = evaluateWhen(step);
+    const whenResult = await evaluateWhen(step, activeSignal);
     if (whenResult.skip) {
       store(
         step,
@@ -581,8 +712,11 @@ async function runFlowInternal(args: {
 
     // 4–5. deadline + action (+ repeat)
     const ownTimeout = step.timeoutSeconds;
-    const deadlineSeconds =
-      ownTimeout != null ? ownTimeout : args.globalTimeoutSeconds;
+    const deadlineSeconds = HUMAN_GATED_UI_ACTIONS.has(step.action)
+      ? undefined
+      : ownTimeout != null
+        ? ownTimeout
+        : args.globalTimeoutSeconds;
     const deadlineMs =
       deadlineSeconds != null && deadlineSeconds > 0
         ? deadlineSeconds * 1000
@@ -641,6 +775,10 @@ async function runFlowInternal(args: {
         skipReason: `Not executed: step ${index + 1} ("${step.name}") failed — ${message}`,
       };
     }
+
+    const masked = maskSensitive(resolvedParams, rawResult);
+    resolvedParams = masked.params;
+    rawResult = masked.result;
 
     // 6. extract
     const extracted = extractFields(rawResult, step.extract);

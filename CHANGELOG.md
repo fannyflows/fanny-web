@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- DOM driver: `createDomDriver` and `createRunner({ dom })` for portable
+  `ui.*` actions, CSS / `data-testid` / text finders, open Shadow DOM,
+  polling waits, `when.visible` / `repeat.whileVisible`, and password masking
+- Docs: [doc/dom.md](./doc/dom.md); runner notes for `continueOnFail`,
+  cancel drain, `when` / `repeat.whileVisible`, and flow-level `mutates`
 - Flow runner: `createRunner` / `runFlow` with action registry, step outcomes
   (`success` / `failed` / `blocked` / `skipped` / `flaky`), `retry`,
   `continueOnFail`, `alwaysRun`, `when.platform`, `repeat.times`, timeouts,
