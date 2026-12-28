@@ -48,6 +48,18 @@ describe('evaluateRequire / evaluateExpect', () => {
     expect(
       evaluateExpect([{ path: 'v', notEmpty: true }], { v: '' })?.message,
     ).toMatch(/empty/);
+    expect(
+      evaluateExpect([{ path: 'v', notEmpty: true }], { v: '   ' })?.message,
+    ).toMatch(/empty/);
+    expect(
+      evaluateExpect([{ path: 'v', notEmpty: true }], { v: null })?.message,
+    ).toMatch(/empty/);
+    expect(
+      evaluateExpect([{ path: 'n', notEmpty: true }], { n: 0 }),
+    ).toBeNull();
+    expect(
+      evaluateExpect([{ path: 'f', notEmpty: true }], { f: false }),
+    ).toBeNull();
 
     expect(evaluateExpect([{ path: 'n', min: 3 }], { n: 2 })?.message).toMatch(
       />=/,

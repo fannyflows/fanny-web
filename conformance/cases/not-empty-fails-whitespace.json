@@ -1,0 +1,37 @@
+{
+  "id": "not-empty-fails-whitespace",
+  "description": "notEmpty fails for whitespace-only strings after trim.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "check",
+            "name": "Check",
+            "action": "test.ok",
+            "params": {},
+            "expect": [
+              {
+                "path": "blank",
+                "notEmpty": true,
+                "message": "Whitespace must fail notEmpty"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "blank": "   " } }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed"],
+    "errorContains": "Whitespace must fail notEmpty"
+  }
+}

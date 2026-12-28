@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Sync with format repo clarifications: `$today` / `$today.iso` local date,
+  `notEmpty` trim rules, schema ban on `equals`/`notEquals` null, seeded
+  `$random` same-runtime only
+- Re-vendor `schema/1.0.json`; reject `equals: null` / `notEquals: null` in
+  the schema walker; `check:schema` tracks the format repo canonical file
+- Web mapping constants: `DEFAULT_TEST_ID_ATTRIBUTE`, Flutter-only finder
+  keys, docs in [doc/web-mapping.md](./doc/web-mapping.md)
+- Port eight new conformance cases (`not-empty-*`, `random-seed-deterministic`,
+  `today-local-date`, `schema-equals-null-rejected`)
 - Fanny Flow Format 1.0 core: `loadCatalog` / `validateCatalog` with schema
   validation and path-annotated errors
 - Vendored `schema/1.0.json` plus `npm run check:schema` (CI) for

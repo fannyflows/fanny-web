@@ -1,0 +1,37 @@
+{
+  "id": "not-empty-fails-empty-string",
+  "description": "notEmpty fails for an empty string.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "check",
+            "name": "Check",
+            "action": "test.ok",
+            "params": {},
+            "expect": [
+              {
+                "path": "empty",
+                "notEmpty": true,
+                "message": "Empty string must fail notEmpty"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "empty": "" } }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed"],
+    "errorContains": "Empty string must fail notEmpty"
+  }
+}

@@ -10,26 +10,43 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   CatalogValidationError,
+  createRandom,
+  evaluateExpect,
   expandFlow,
+  extractFields,
+  interpolate,
   loadCatalog,
   validateCatalog,
+  type FannyAssertion,
+  type FannyStep,
 } from './index.js';
+
+type HandlerStub = {
+  result?: Record<string, unknown>;
+  echoParams?: boolean;
+  equalKeys?: string[];
+  throws?: string;
+  failTimes?: number;
+};
 
 type ConformanceCase = {
   id: string;
   description: string;
   requires?: string[];
+  seed?: number;
   catalog: Record<string, unknown>;
   runFlowId?: string;
-  handlers?: Record<string, unknown>;
+  handlers?: Record<string, HandlerStub>;
   ui?: Record<string, unknown>;
   expect: {
     catalogError?: boolean;
     catalogWarning?: boolean;
+    schemaError?: boolean;
     flow?: 'pass' | 'fail';
     stepOutcomes?: string[];
     vars?: Record<string, unknown>;
     errorContains?: string;
+    sameSeedRepeat?: boolean;
     parsedExtensions?: unknown;
   };
 };
@@ -51,7 +68,7 @@ const allFiles = readdirSync(casesDir)
   .filter((name) => name.endsWith('.json'))
   .sort();
 
-/** Needs step runner (handlers / lifecycle). */
+/** Needs full step runner lifecycle (retry, alwaysRun, when, unknown action). */
 const RUNNER_PENDING = new Set([
   'always-run-after-failure',
   'continue-on-fail',
@@ -62,7 +79,7 @@ const RUNNER_PENDING = new Set([
   'unknown-action-fails',
   'variables-extract-interpolate',
   'when-platform-skip',
-  // Shared-flow run outcome needs handlers; expansion is covered below.
+  // Catalog load covered separately; flow-pass needs handlers.
   'version-1.0',
   'version-missing',
   'version-newer-minor',
@@ -77,13 +94,99 @@ const UI_PENDING = new Set([
   'ui-wait-for-text',
 ]);
 
+/** Core can evaluate expect against stubbed handler results / interpolation. */
+const CORE_EXPECT_CASES = new Set([
+  'not-empty-fails-empty-collections',
+  'not-empty-fails-empty-string',
+  'not-empty-fails-null',
+  'not-empty-fails-whitespace',
+  'not-empty-passes',
+  'random-seed-deterministic',
+  'today-local-date',
+]);
+
+function handlerResult(
+  step: FannyStep,
+  stub: HandlerStub | undefined,
+  resolvedParams: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!stub) {
+    throw new Error(`No handler stub for ${step.action}`);
+  }
+  if (stub.echoParams) {
+    const result: Record<string, unknown> = { ...resolvedParams };
+    if (stub.equalKeys && stub.equalKeys.length >= 2) {
+      const [a, b] = stub.equalKeys;
+      result.equal = result[a!] === result[b!];
+    }
+    return result;
+  }
+  return { ...(stub.result ?? {}) };
+}
+
+function runCoreExpectCase(c: ConformanceCase): {
+  outcomes: string[];
+  vars: Record<string, unknown>;
+  error?: string;
+} {
+  const { catalog } = loadCatalog(c.catalog);
+  const flow = catalog.flows.find((f) => f.id === c.runFlowId)!;
+  const outcomes: string[] = [];
+  const vars: Record<string, unknown> = {};
+  let error: string | undefined;
+  let stopped = false;
+
+  for (const step of flow.steps) {
+    if (stopped && !step.alwaysRun) {
+      outcomes.push('skipped');
+      continue;
+    }
+
+    const random =
+      c.seed !== undefined ? createRandom(c.seed) : createRandom(1);
+    const resolvedParams = interpolate(step.params, {
+      vars,
+      timestamp: '1',
+      random,
+      where: `step "${step.id}"`,
+    }) as Record<string, unknown>;
+
+    const stub = c.handlers?.[step.action];
+    const result = handlerResult(step, stub, resolvedParams);
+    const failure = evaluateExpect(step.expect as FannyAssertion[], result);
+    if (failure) {
+      outcomes.push('failed');
+      error ??= failure.message;
+      if (!step.continueOnFail) stopped = true;
+      continue;
+    }
+
+    const extracted = extractFields(result, step.extract);
+    for (const [key, value] of Object.entries(extracted)) {
+      if (value != null) vars[key] = value;
+    }
+    outcomes.push('success');
+  }
+
+  return { outcomes, vars, error };
+}
+
 describe('spec conformance (core)', () => {
   it('ships every published case file', () => {
-    expect(allFiles.length).toBe(21);
+    expect(allFiles.length).toBe(29);
   });
 
   for (const file of allFiles) {
     const c = readCase(file);
+
+    if (c.expect.schemaError) {
+      it(`${c.id}: rejects the catalog (schemaError)`, () => {
+        const issues = validateCatalog(c.catalog);
+        expect(issues.length).toBeGreaterThan(0);
+        expect(() => loadCatalog(c.catalog)).toThrow(CatalogValidationError);
+      });
+      continue;
+    }
 
     if (c.expect.catalogError) {
       it(`${c.id}: rejects the catalog`, () => {
@@ -113,7 +216,6 @@ describe('spec conformance (core)', () => {
           resourceId: 'ok',
         });
       });
-      // Full flow pass is runner-pending.
       continue;
     }
 
@@ -150,6 +252,35 @@ describe('spec conformance (core)', () => {
           expect(result.warning).toBeTruthy();
         } else {
           expect(result.version).toBe('1.0');
+        }
+      });
+      continue;
+    }
+
+    if (CORE_EXPECT_CASES.has(c.id)) {
+      it(`${c.id}: ${c.description}`, () => {
+        const first = runCoreExpectCase(c);
+
+        if (c.expect.sameSeedRepeat) {
+          const second = runCoreExpectCase(c);
+          expect(first.vars).toEqual(second.vars);
+        }
+
+        if (c.expect.stepOutcomes) {
+          expect(first.outcomes).toEqual(c.expect.stepOutcomes);
+        }
+        if (c.expect.flow === 'pass') {
+          expect(first.outcomes.every((o) => o === 'success')).toBe(true);
+          expect(first.error).toBeUndefined();
+        }
+        if (c.expect.flow === 'fail') {
+          expect(first.outcomes.includes('failed')).toBe(true);
+        }
+        if (c.expect.errorContains) {
+          expect(first.error).toContain(c.expect.errorContains);
+        }
+        if (c.expect.vars) {
+          expect(first.vars).toEqual(c.expect.vars);
         }
       });
       continue;

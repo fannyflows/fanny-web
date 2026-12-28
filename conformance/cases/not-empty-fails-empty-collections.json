@@ -1,0 +1,51 @@
+{
+  "id": "not-empty-fails-empty-collections",
+  "description": "notEmpty fails for empty arrays and objects.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "check-list",
+            "name": "Check list",
+            "action": "test.ok",
+            "params": {},
+            "continueOnFail": true,
+            "expect": [
+              {
+                "path": "items",
+                "notEmpty": true,
+                "message": "Empty list must fail notEmpty"
+              }
+            ]
+          },
+          {
+            "id": "check-map",
+            "name": "Check map",
+            "action": "test.ok",
+            "params": {},
+            "expect": [
+              {
+                "path": "map",
+                "notEmpty": true,
+                "message": "Empty map must fail notEmpty"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "items": [], "map": {} } }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed", "failed"],
+    "errorContains": "Empty list must fail notEmpty"
+  }
+}
