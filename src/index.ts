@@ -10,6 +10,9 @@ import {
   readFormatVersion,
   type FannyFlowFormatVersion,
 } from './format.js';
+import { createRunner } from './runner/runner.js';
+import type { FannyRunner } from './runner/runner.js';
+import type { CreateRunnerOptions } from './runner/types.js';
 
 export {
   FANNY_FLOW_FORMAT_VERSION,
@@ -77,6 +80,15 @@ export type { FlutterOnlyFinderKey, WebFinderConfig } from './web.js';
 
 export { createRunner } from './runner/runner.js';
 export type { FannyRunner } from './runner/runner.js';
+
+export { createDomDriver, HUMAN_GATED_UI_ACTIONS } from './dom/driver.js';
+export type { CreatedDomDriver } from './dom/driver.js';
+export type {
+  DomDriver,
+  DomDriverOptions,
+  DomProbeOptions,
+} from './dom/types.js';
+export { UnsupportedOnWebError } from './dom/unsupported.js';
 export type {
   StepOutcome,
   FlowRunStatus,
@@ -113,29 +125,23 @@ export type {
  * Fanny must only be enabled behind a development or feature flag so
  * end users never see it.
  */
-export type FannyWebOptions = {
-  /**
-   * When `false`, the host is inert. Keep this gated in production builds.
-   */
-  enabled: boolean;
-};
+export type FannyWebOptions = CreateRunnerOptions;
 
 /**
- * Minimal host stub. Prefer {@link createRunner} to execute flows.
+ * Host for running flows in a web app. Same `enabled` gate as
+ * {@link createRunner}.
  */
-export type FannyWeb = {
+export type FannyWeb = FannyRunner & {
   readonly formatVersion: FannyFlowFormatVersion;
   readonly enabled: boolean;
 };
 
 /**
- * Create a minimal Fanny Web host stub.
+ * Create a Fanny Web host. Pass `dom: true` (or driver options) to run
+ * portable `ui.*` actions against the page.
  *
- * Use {@link createRunner} with the same `enabled` flag to run flows.
+ * Fanny must only be enabled behind a development or feature flag.
  */
 export function createFannyWeb(options: FannyWebOptions): FannyWeb {
-  return {
-    formatVersion: FANNY_FLOW_FORMAT_VERSION,
-    enabled: options.enabled,
-  };
+  return createRunner(options);
 }

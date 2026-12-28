@@ -81,7 +81,7 @@ describe('createRunner', () => {
     expect(result.steps.map((s) => s.outcome)).toEqual(['flaky']);
   });
 
-  it('fails ui.* actions as not available', async () => {
+  it('fails ui.* actions as not available without a DOM driver', async () => {
     const runner = createRunner({ enabled: true });
     const { catalog } = loadCatalog({
       flows: [
@@ -128,13 +128,17 @@ describe('createRunner', () => {
   });
 
   it('honours AbortSignal between steps and drains alwaysRun', async () => {
-    const runner = createRunner({ enabled: true });
     const controller = new AbortController();
-    let cleanup = false;
-    runner.registerAction('test.ok', async () => {
-      controller.abort();
-      return { ok: true };
+    const runner = createRunner({
+      enabled: true,
+      hooks: {
+        onStepEnd: (e) => {
+          if (e.step.id === 'ok') controller.abort();
+        },
+      },
     });
+    let cleanup = false;
+    runner.registerAction('test.ok', async () => ({ ok: true }));
     runner.registerAction('test.shouldSkip', async () => {
       throw new Error('should not run');
     });
@@ -198,6 +202,156 @@ describe('createRunner', () => {
     const result = await pending;
     expect(result.status).toBe('fail');
     expect(result.error).toMatch(/did not return/i);
+  });
+
+  it('lets continueOnFail finish as pass and skips retry on that step', async () => {
+    const runner = createRunner({ enabled: true });
+    let attempts = 0;
+    runner.registerAction('test.boom', async () => {
+      attempts++;
+      throw new Error('soft fail');
+    });
+    runner.registerAction('test.kept', async () => ({ kept: true }));
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'soft',
+              name: 'Soft',
+              action: 'test.boom',
+              continueOnFail: true,
+              retry: 3,
+            },
+            { id: 'after', name: 'After', action: 'test.kept' },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(attempts).toBe(1);
+    expect(result.status).toBe('pass');
+    expect(result.steps.map((s) => s.outcome)).toEqual(['failed', 'success']);
+  });
+
+  it('blocks on require before when and does not retry', async () => {
+    const runner = createRunner({ enabled: true });
+    let actionRuns = 0;
+    runner.registerAction('test.gate', async () => {
+      actionRuns++;
+      return {};
+    });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'gate',
+              name: 'Gate',
+              action: 'test.gate',
+              retry: 2,
+              require: [{ path: '$vars.ready', equals: true }],
+              when: { platform: 'web' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(actionRuns).toBe(0);
+    expect(result.steps[0]!.attempt).toBe(0);
+    expect(result.status).toBe('fail');
+    expect(result.steps[0]!.outcome).toBe('blocked');
+  });
+
+  it('fails the flow when expansion fails', async () => {
+    const runner = createRunner({ enabled: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'call',
+              name: 'Call',
+              action: 'ui.runFlow',
+              params: { flowId: 'missing' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('fail');
+    expect(result.steps).toEqual([]);
+    expect(result.error).toMatch(/Unknown flowId/i);
+  });
+
+  it('interrupts an in-flight wait, skips it, and drains alwaysRun despite cleanup errors', async () => {
+    document.body.replaceChildren();
+    const runner = createRunner({
+      enabled: true,
+      dom: { pollInterval: 20, defaultTimeout: 5 },
+    });
+    const controller = new AbortController();
+    const order: string[] = [];
+    runner.registerAction('test.cleanupFail', async () => {
+      order.push('cleanupFail');
+      throw new Error('cleanup boom');
+    });
+    runner.registerAction('test.cleanupOk', async () => {
+      order.push('cleanupOk');
+      return { ok: true };
+    });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'wait',
+              name: 'Wait',
+              action: 'ui.waitFor',
+              params: { text: 'Never', timeoutSeconds: 5 },
+            },
+            { id: 'skipme', name: 'Skip', action: 'test.cleanupOk' },
+            {
+              id: 'c1',
+              name: 'Cleanup fail',
+              action: 'test.cleanupFail',
+              alwaysRun: true,
+            },
+            {
+              id: 'c2',
+              name: 'Cleanup ok',
+              action: 'test.cleanupOk',
+              alwaysRun: true,
+            },
+          ],
+        },
+      ],
+    });
+    const pending = runner.runFlow('main', {
+      catalog,
+      signal: controller.signal,
+    });
+    await new Promise((r) => setTimeout(r, 40));
+    controller.abort();
+    const result = await pending;
+    expect(result.status).toBe('cancelled');
+    expect(result.steps.map((s) => s.outcome)).toEqual([
+      'skipped',
+      'skipped',
+      'failed',
+      'success',
+    ]);
+    expect(order).toEqual(['cleanupFail', 'cleanupOk']);
   });
 
   it('emits hooks', async () => {

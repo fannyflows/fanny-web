@@ -1,0 +1,70 @@
+# DOM driver
+
+`createDomDriver` runs portable `ui.*` actions against the live page.
+Enable Fanny only behind a development or feature flag.
+
+```ts
+import { createRunner, loadCatalog } from 'fanny-web';
+
+const { catalog } = loadCatalog(json);
+const runner = createRunner({
+  enabled: import.meta.env.DEV,
+  catalog,
+  dom: true, // or { root, testIdAttribute, pollInterval, defaultTimeout }
+});
+
+const result = await runner.runFlow('checkout');
+```
+
+`createFannyWeb` accepts the same options.
+
+## Finders
+
+All listed constraints must hold (AND).
+
+| Concern                   | Web behaviour                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `extensions.web.selector` | CSS selector. When present, it wins over other finders.                                       |
+| `identifier`              | Exact match on `data-testid` (override with `testIdAttribute`).                               |
+| `text`                    | Substring of visible text, or whole string when `exactText` is true.                          |
+| `label`                   | `aria-label`, labelled-by, associated `<label>`, `title`, or image `alt`.                     |
+| `visible` / `enabled`     | Keep only visible / enabled matches.                                                          |
+| Open shadow roots         | Traversed for selectors, identifiers, and text.                                               |
+| Flutter-only keys         | `key`, `type`, `icon`, `withinKey`, `withinType`, `scopeType` fail with status `unsupported`. |
+
+Waits poll until the finder matches or `timeoutSeconds` elapses (driver
+default 15s). Polling honours the step deadline and `AbortSignal`.
+
+## Actions
+
+| Action                                     | Web behaviour                                                                                                               |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `ui.tap` / `ui.doubleTap` / `ui.longPress` | Activate the match (`click`, double click, hold).                                                                           |
+| `ui.enterText`                             | Set the field value and fire `input` then `change` (React/Vue controlled inputs). `params.text` is the value, not a finder. |
+| `ui.waitFor` / `ui.waitUntilGone`          | Poll for presence / absence.                                                                                                |
+| `ui.readText`                              | Read text under the match (`textIndex` optional).                                                                           |
+| `ui.scrollUntilVisible` / `ui.swipe`       | Scroll the nearest overflow container or the window.                                                                        |
+| `ui.hideKeyboard`                          | `blur()` the active element.                                                                                                |
+| `ui.back`                                  | `history.back()`.                                                                                                           |
+| `ui.confirm` / `ui.ask`                    | Host hooks, else `window.confirm` / `window.prompt`. No step deadline.                                                      |
+| `ui.screenshot`                            | Host `captureScreenshot`, otherwise status `unsupported`.                                                                   |
+| `ui.auditA11y`                             | Labels, image `alt`, optional minimum target size. Contrast needs pixels and is skipped.                                    |
+
+Flutter-specific actions (`ui.selectOption`, `ui.drag`, …) fail as
+`unsupported`.
+
+`when.visible` / `when.notVisible` and `repeat.whileVisible` use the same
+finder engine.
+
+## Password fields
+
+Values typed into `type="password"` (or password autocomplete) fields are
+masked as `***` in step results, extracts, and hooks. The field itself
+still receives the real text.
+
+## See also
+
+- Spec: https://fannyflows.dev/spec/ (Web runtime mapping)
+- [Running flows](./runner.md)
+- [Web mapping](./web-mapping.md)
+- [Feature flag](./feature-flag.md)
