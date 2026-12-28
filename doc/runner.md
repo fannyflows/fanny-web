@@ -77,7 +77,8 @@ portable `ui.confirm` asks the person Yes/No and fails the step on No.
 ## Hooks
 
 `onStepStart`, `onStepEnd`, and `onFlowEnd` receive the expanded flow and
-step results. Use them for a logger or other development UI.
+step results. Hooks may return a promise; the runner waits for it. The HUD
+uses that to pause and step. See [HUD](./hud.md).
 
 ## See also
 

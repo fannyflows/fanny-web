@@ -3,6 +3,7 @@ export {};
 declare global {
   interface Window {
     fannyExample?: {
+      pause: () => void;
       runAll: () => Promise<{
         results: Array<{
           status: string;

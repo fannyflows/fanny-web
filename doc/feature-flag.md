@@ -1,8 +1,9 @@
 # Feature flag
 
-Fanny is a development and QA tool. The package includes a flow runner and a
-DOM driver. Ship them only when a **development** or **feature flag** is on so
-production end users never see the runner or any Fanny chrome.
+Fanny is a development and QA tool. The package includes a flow runner, a
+DOM driver, and a HUD. Ship them only when a **development** or **feature
+flag** is on so production end users never see the runner, HUD, or any Fanny
+chrome.
 
 Recommended pattern:
 

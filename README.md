@@ -74,6 +74,12 @@ are masked in results and hooks.
 Details: [doc/dom.md](./doc/dom.md). Mapping constants:
 [doc/web-mapping.md](./doc/web-mapping.md).
 
+## HUD
+
+`createHud({ enabled })` shows the current flow, step, and results while a
+run is in progress, with pause, step, and stop. It mounts only when the
+flag is on. Details: [doc/hud.md](./doc/hud.md).
+
 ## Example app
 
 `examples/vanilla/` is a small Vite app (login, list, detail, password field)

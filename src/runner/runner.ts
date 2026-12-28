@@ -310,7 +310,7 @@ async function runFlowInternal(args: {
       error: message,
       durationMs: nowMs() - started,
     };
-    args.hooks.onFlowEnd?.({ result });
+    await args.hooks.onFlowEnd?.({ result });
     return result;
   }
 
@@ -323,16 +323,20 @@ async function runFlowInternal(args: {
 
   const timestamp = String(Date.now());
 
-  const emitEnd = (step: FannyStep, index: number, result: StepRunResult) => {
-    args.hooks.onStepEnd?.({ flow: expanded, step, index, result });
+  const emitEnd = async (
+    step: FannyStep,
+    index: number,
+    result: StepRunResult,
+  ) => {
+    await args.hooks.onStepEnd?.({ flow: expanded, step, index, result });
   };
 
-  const store = (
+  const store = async (
     step: FannyStep,
     index: number,
     internal: InternalStep,
     replacePrevious: boolean,
-  ): StepRunResult => {
+  ): Promise<StepRunResult> => {
     const recorded: StepRunResult = {
       stepId: step.id,
       stepName: step.name,
@@ -359,7 +363,7 @@ async function runFlowInternal(args: {
     completed.push(recorded);
     stepExtracts.push({ ...internal.extracted });
     applyExtract(vars, internal.extracted);
-    emitEnd(step, index, recorded);
+    await emitEnd(step, index, recorded);
     return recorded;
   };
 
@@ -372,11 +376,11 @@ async function runFlowInternal(args: {
       if (step.alwaysRun) {
         // alwaysRun still executes after stop / cancel (Flutter semantics).
         await runStep(j, step, { ignoreCancel: true });
-        const skipTo = applySkipGroupIfNeeded(j);
+        const skipTo = await applySkipGroupIfNeeded(j);
         if (skipTo != null) j = skipTo - 1;
         continue;
       }
-      store(
+      await store(
         step,
         j,
         {
@@ -393,7 +397,9 @@ async function runFlowInternal(args: {
     }
   };
 
-  const applySkipGroupIfNeeded = (gateIndex: number): number | null => {
+  const applySkipGroupIfNeeded = async (
+    gateIndex: number,
+  ): Promise<number | null> => {
     const last = completed[completed.length - 1];
     if (!last || last.result.skipGroup !== true) return null;
     const group = expanded.steps[gateIndex]!.group;
@@ -404,7 +410,7 @@ async function runFlowInternal(args: {
     let j = gateIndex + 1;
     while (j < expanded.steps.length && expanded.steps[j]!.group === group) {
       const step = expanded.steps[j]!;
-      store(
+      await store(
         step,
         j,
         {
@@ -593,7 +599,7 @@ async function runFlowInternal(args: {
   ): Promise<Halt | null> => {
     const stepStarted = nowMs();
     const activeSignal = stepOptions.ignoreCancel ? undefined : signal;
-    args.hooks.onStepStart?.({
+    await args.hooks.onStepStart?.({
       flow: expanded,
       step,
       index,
@@ -602,7 +608,7 @@ async function runFlowInternal(args: {
 
     if (activeSignal?.aborted) {
       cancelled = true;
-      store(
+      await store(
         step,
         index,
         {
@@ -631,7 +637,7 @@ async function runFlowInternal(args: {
       where: `step "${step.id}"`,
     });
     if (blocked) {
-      store(
+      await store(
         step,
         index,
         {
@@ -656,7 +662,7 @@ async function runFlowInternal(args: {
     // 2. when
     const whenResult = await evaluateWhen(step, activeSignal);
     if (whenResult.skip) {
-      store(
+      await store(
         step,
         index,
         {
@@ -688,7 +694,7 @@ async function runFlowInternal(args: {
       }) as Record<string, unknown>;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      store(
+      await store(
         step,
         index,
         {
@@ -733,7 +739,7 @@ async function runFlowInternal(args: {
     } catch (error) {
       if (isAbortError(error) || activeSignal?.aborted) {
         cancelled = true;
-        store(
+        await store(
           step,
           index,
           {
@@ -754,7 +760,7 @@ async function runFlowInternal(args: {
         };
       }
       const message = error instanceof Error ? error.message : String(error);
-      store(
+      await store(
         step,
         index,
         {
@@ -786,7 +792,7 @@ async function runFlowInternal(args: {
     // 7. expect
     const expectationFailure = evaluateExpect(step.expect, rawResult);
     if (expectationFailure) {
-      store(
+      await store(
         step,
         index,
         {
@@ -809,7 +815,7 @@ async function runFlowInternal(args: {
     }
 
     // 8. success / flaky
-    store(
+    await store(
       step,
       index,
       {
@@ -874,7 +880,7 @@ async function runFlowInternal(args: {
         break;
       }
 
-      const skipTo = applySkipGroupIfNeeded(i);
+      const skipTo = await applySkipGroupIfNeeded(i);
       if (skipTo != null) i = skipTo - 1;
     }
   } catch (error) {
@@ -894,6 +900,6 @@ async function runFlowInternal(args: {
     error: runError,
     durationMs: nowMs() - started,
   };
-  args.hooks.onFlowEnd?.({ result });
+  await args.hooks.onFlowEnd?.({ result });
   return result;
 }

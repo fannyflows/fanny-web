@@ -10,6 +10,7 @@ declare global {
   interface Window {
     fannyExample?: {
       runAll: () => Promise<ExampleRunReport>;
+      pause: () => void;
     };
   }
 }
@@ -26,8 +27,8 @@ if (isFannyEnabled()) {
   document.body.append(toolbar);
 
   const start = async () => {
-    const { runSampleFlows } = await import('./run-flows.js');
-    window.fannyExample = { runAll: runSampleFlows };
+    const { runSampleFlows, pauseExampleHud } = await import('./run-flows.js');
+    window.fannyExample = { runAll: runSampleFlows, pause: pauseExampleHud };
     button.addEventListener('click', () => {
       void runSampleFlows();
     });
