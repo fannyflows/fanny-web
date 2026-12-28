@@ -33,4 +33,21 @@ export default tseslint.config(
       },
     },
   },
+  {
+    files: [
+      'examples/**/*.{ts,js}',
+      'e2e/**/*.{ts,js}',
+      'playwright.config.ts',
+    ],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        location: 'readonly',
+        HTMLElement: 'readonly',
+        HTMLInputElement: 'readonly',
+        URLSearchParams: 'readonly',
+      },
+    },
+  },
 );

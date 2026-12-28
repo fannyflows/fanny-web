@@ -6,6 +6,7 @@ import { findElements } from './find.js';
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -61,6 +62,32 @@ describe('DOM finders', () => {
       { root: document, testIdAttribute: 'data-testid' },
     );
     expect(found.picked?.textContent).toBe('Inner');
+  });
+
+  it('treats a zero-size box as not visible when layout is present', () => {
+    document.body.innerHTML = `<button data-testid="flat">Flat</button>`;
+    const button = document.querySelector('button')!;
+    const sized = {
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      bottom: 40,
+      right: 80,
+      width: 80,
+      height: 40,
+      toJSON() {
+        return {};
+      },
+    } as DOMRect;
+    const flat = { ...sized, width: 80, height: 0, bottom: 0 } as DOMRect;
+    vi.spyOn(document.body, 'getBoundingClientRect').mockReturnValue(sized);
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(flat);
+    const found = findElements(
+      { identifier: 'flat', visible: true },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    expect(found.matches).toEqual([]);
   });
 
   it('reports Flutter-only finders as unsupported', async () => {
