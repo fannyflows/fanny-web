@@ -20,6 +20,8 @@ npm run check:schema
 | `npm run format`       | Prettier write                           |
 | `npm run format:check` | Prettier check                           |
 | `npm run check:schema` | Fetch published schema; compare bytes    |
+| `npm run example:dev`  | Serve the vanilla example app            |
+| `npm run test:e2e`     | Playwright Chromium sample-flow checks   |
 
 The package has **no runtime dependencies**. Schema validation is a small
 hand-written walker over the vendored `schema/1.0.json`. Conformance fixtures

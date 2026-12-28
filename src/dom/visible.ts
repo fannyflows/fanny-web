@@ -50,7 +50,8 @@ export function isVisible(el: Element): boolean {
   if (!layoutEnginePresent()) return true;
 
   const rect = el.getBoundingClientRect();
-  if (rect.width <= 0 && rect.height <= 0) return false;
+  // Minimum visible: rendered with a non-zero box.
+  if (rect.width <= 0 || rect.height <= 0) return false;
   return true;
 }
 

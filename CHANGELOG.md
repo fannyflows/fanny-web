@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Example app under `examples/vanilla/` with a format 1.0 catalog, `?fanny=1`
+  gate, and Playwright Chromium checks for the sample flows
+- Docs: [doc/example.md](./doc/example.md)
+- DOM driver: a match is visible only when it is rendered, has a non-zero
+  width and height, and is not hidden
 - DOM driver: `createDomDriver` and `createRunner({ dom })` for portable
   `ui.*` actions, CSS / `data-testid` / text finders, open Shadow DOM,
   polling waits, `when.visible` / `repeat.whileVisible`, and password masking
