@@ -74,6 +74,13 @@ are masked in results and hooks.
 Details: [doc/dom.md](./doc/dom.md). Mapping constants:
 [doc/web-mapping.md](./doc/web-mapping.md).
 
+## Example app
+
+`examples/vanilla/` is a small Vite app (login, list, detail, password field)
+with a sample format 1.0 catalog. Start it with `npm run example:dev` and
+open `?fanny=1`. Fanny loads only when that flag (or Vite `DEV`) is on.
+Browser checks: `npm run test:e2e`. Details: [doc/example.md](./doc/example.md).
+
 ## Safety
 
 **Enable Fanny only behind a development or feature flag.** End users must

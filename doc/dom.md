@@ -28,7 +28,7 @@ All listed constraints must hold (AND).
 | `identifier`              | Exact match on `data-testid` (override with `testIdAttribute`).                               |
 | `text`                    | Substring of visible text, or whole string when `exactText` is true.                          |
 | `label`                   | `aria-label`, labelled-by, associated `<label>`, `title`, or image `alt`.                     |
-| `visible` / `enabled`     | Keep only visible / enabled matches.                                                          |
+| `visible` / `enabled`     | Visible means rendered, non-zero size, and not hidden. Enabled keeps enabled matches.         |
 | Open shadow roots         | Traversed for selectors, identifiers, and text.                                               |
 | Flutter-only keys         | `key`, `type`, `icon`, `withinKey`, `withinType`, `scopeType` fail with status `unsupported`. |
 
