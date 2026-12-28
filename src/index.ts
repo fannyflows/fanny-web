@@ -65,6 +65,16 @@ export type { AssertionFailure } from './errors.js';
 
 export { getVendoredSchema, validateAgainstSchema } from './validate-schema.js';
 
+export {
+  DEFAULT_TEST_ID_ATTRIBUTE,
+  DEFAULT_WEB_FINDER_CONFIG,
+  FLUTTER_ONLY_FINDER_KEYS,
+  WEB_MAPPED_ACTIONS,
+  WEB_RUNTIME_MAPPING,
+  isFlutterOnlyFinderKey,
+} from './web.js';
+export type { FlutterOnlyFinderKey, WebFinderConfig } from './web.js';
+
 export type {
   JsonValue,
   FannyExtensions,

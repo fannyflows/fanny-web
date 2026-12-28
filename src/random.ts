@@ -1,6 +1,9 @@
 /**
  * Seeded `$random.*` values for one flow run.
- * Same seed → same sequence within this SDK (order of draws matters).
+ *
+ * Same seed → same sequence **within this runtime** (order of draws matters).
+ * The format does not require identical values across runtimes (e.g. Dart vs
+ * JavaScript) for the same seed.
  */
 
 const WORDS = [

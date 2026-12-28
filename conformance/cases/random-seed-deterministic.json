@@ -1,0 +1,45 @@
+{
+  "id": "random-seed-deterministic",
+  "description": "With a seed, $random.* repeats within the same runtime. Do not hardcode PRNG output; runners compare two runs.",
+  "seed": 42,
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "draw",
+            "name": "Draw",
+            "action": "test.echo",
+            "params": {
+              "n": "$random.int",
+              "digits": "$random.digits",
+              "word": "$random.word"
+            },
+            "extract": {
+              "n": "n",
+              "digits": "digits",
+              "word": "word"
+            },
+            "expect": [
+              { "path": "n", "min": 0, "max": 999999 },
+              { "path": "digits", "matches": "^[0-9]{6}$" },
+              { "path": "word", "matches": "^[a-z]+$" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.echo": { "echoParams": true }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"],
+    "sameSeedRepeat": true
+  }
+}

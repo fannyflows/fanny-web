@@ -29,11 +29,16 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return false;
 }
 
+/**
+ * `notEmpty: true` — fails for null/missing, whitespace-only strings (after
+ * trim), and empty arrays/objects; passes for numbers and booleans.
+ */
 function isPresent(value: unknown): boolean {
   if (value == null) return false;
   if (typeof value === 'string') return value.trim().length > 0;
   if (Array.isArray(value)) return value.length > 0;
   if (typeof value === 'object') return Object.keys(value).length > 0;
+  // numbers and booleans (including 0 and false)
   return true;
 }
 
