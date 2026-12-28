@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Docs: install from git while the package is unpublished; README and notes
+  describe the runner, DOM driver, and example app
 - Example app under `examples/vanilla/` with a format 1.0 catalog, `?fanny=1`
   gate, and Playwright Chromium checks for the sample flows
 - Docs: [doc/example.md](./doc/example.md)

@@ -1,6 +1,6 @@
 # fanny-web
 
-Run [Fanny Flow Format](https://fannyflows.dev) UI flows **inside your web
+Run [Fanny Flow Format](https://fannyflows.dev/spec/) UI flows **inside your web
 app** — the same JSON flows as the Flutter package
 [`fanny`](https://pub.dev/packages/fanny).
 
@@ -10,10 +10,10 @@ app** — the same JSON flows as the Flutter package
 ## Install
 
 ```bash
-npm install fanny-web
+npm install git+https://github.com/fannyflows/fanny-web.git
 ```
 
-> Not published yet. Pin a git dependency or wait for the first npm release.
+This package is not published on npm yet. Install it from the git repository.
 
 ## Spec
 
@@ -22,7 +22,7 @@ npm install fanny-web
 
 ## Loading and validating flows
 
-This package ships the portable **core** of format 1.0:
+This package loads and validates format 1.0 catalogs:
 
 ```ts
 import {
