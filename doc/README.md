@@ -1,0 +1,17 @@
+# Documentation
+
+End-user overview stays in the root [README](../README.md). This folder holds
+project notes that would clutter that page.
+
+## Contents
+
+- [Development](./development.md) — scripts, tooling, and local checks
+- [Feature flag](./feature-flag.md) — why Fanny must stay gated
+
+## Spec
+
+Portable Fanny Flow Format `1.0`:
+
+- [https://fannyflows.dev/spec/](https://fannyflows.dev/spec/)
+- [https://fannyflows.dev/schema/1.0.json](https://fannyflows.dev/schema/1.0.json)
+- Source: [fannyflows/fanny](https://github.com/fannyflows/fanny) (`spec/`)

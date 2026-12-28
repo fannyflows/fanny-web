@@ -1,0 +1,66 @@
+{
+  "name": "fanny-web",
+  "version": "0.0.0",
+  "description": "Run Fanny Flow Format 1.0 UI flows inside a web app",
+  "license": "MIT",
+  "author": "Juan Solo <juansoilan@gmail.com>",
+  "homepage": "https://fannyflows.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fannyflows/fanny-web.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fannyflows/fanny-web/issues"
+  },
+  "keywords": [
+    "fanny",
+    "fanny-flows",
+    "ui-flows",
+    "in-app",
+    "e2e",
+    "json",
+    "qa",
+    "testing"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@types/node": "^22.13.10",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "jsdom": "^26.0.0",
+    "prettier": "^3.5.3",
+    "tsup": "^8.4.0",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.8"
+  }
+}
