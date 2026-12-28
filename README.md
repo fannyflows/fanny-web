@@ -46,6 +46,15 @@ const flow = expandFlow(
 against schema 1.0 with path-annotated errors, and applies format defaults.
 Details: [doc/loading-flows.md](./doc/loading-flows.md).
 
+## Web mapping (preview)
+
+Format 1.0 defines how portable finders and a few actions map to the DOM
+(`identifier` → `data-testid` by default, `extensions.web.selector`,
+`ui.hideKeyboard` / `ui.back`). This package exports the typed defaults
+(`DEFAULT_TEST_ID_ATTRIBUTE`, `FLUTTER_ONLY_FINDER_KEYS`, …) for hosts to
+wire; the DOM driver itself is not included yet.
+See [doc/web-mapping.md](./doc/web-mapping.md).
+
 ## Safety
 
 **Enable Fanny only behind a development or feature flag.** End users must

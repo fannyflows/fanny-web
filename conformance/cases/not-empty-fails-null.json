@@ -1,0 +1,51 @@
+{
+  "id": "not-empty-fails-null",
+  "description": "notEmpty fails for null and missing paths.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "check-null",
+            "name": "Check null",
+            "action": "test.ok",
+            "params": {},
+            "continueOnFail": true,
+            "expect": [
+              {
+                "path": "missingValue",
+                "notEmpty": true,
+                "message": "Null must fail notEmpty"
+              }
+            ]
+          },
+          {
+            "id": "check-missing",
+            "name": "Check missing",
+            "action": "test.ok",
+            "params": {},
+            "expect": [
+              {
+                "path": "absent",
+                "notEmpty": true,
+                "message": "Missing path must fail notEmpty"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "missingValue": null, "status": "ok" } }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed", "failed"],
+    "errorContains": "Null must fail notEmpty"
+  }
+}

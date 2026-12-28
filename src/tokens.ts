@@ -216,6 +216,8 @@ export class FlowTokenScope {
     const year = base.getFullYear();
     const month = base.getMonth() + 1;
     const day = base.getDate();
+    // Local calendar only. `$today` and `$today.iso` are both YYYY-MM-DD
+    // (zero-padded). `.day` / `.month` / `.year` are unpadded integer strings.
     switch (token.dateField) {
       case 'day':
         return String(day);

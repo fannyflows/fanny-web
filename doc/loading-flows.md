@@ -79,13 +79,19 @@ const failed = evaluateExpect(step.expect, result);
 applyExtract(vars, extractFields(result, step.extract));
 ```
 
-Tokens: `$vars`, `$steps[N]`, `$params`, `$today` (`±Nd`, `.day` / `.month` /
-`.year` / `.iso`), `$timestamp`, `$random.*` (uuid, email, int, digits, word,
-name). An exact-token string keeps the value's type; a missing value throws
-`InterpolationError` (except a `require` path, which fails the rule).
+Tokens: `$vars`, `$steps[N]`, `$params`, `$today` / `$today.iso` (local
+`YYYY-MM-DD`; optional `±Nd`; `.day` / `.month` / `.year` unpadded),
+`$timestamp`, `$random.*` (uuid, email, int, digits, word, name — seeded and
+repeatable **within this runtime**). An exact-token string keeps the value's
+type; a missing value throws `InterpolationError` (except a `require` path,
+which fails the rule).
+
+`equals` / `notEquals` reject `null` in the schema; use `notEmpty: true` for
+presence (trims strings; empty lists/maps fail; numbers and booleans pass).
 
 ## See also
 
 - Spec: https://fannyflows.dev/spec/
 - Schema: https://fannyflows.dev/schema/1.0.json
+- [Web mapping](./web-mapping.md) — DOM attribute and action defaults
 - [Feature flag](./feature-flag.md) — keep Fanny gated in production

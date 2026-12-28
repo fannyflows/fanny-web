@@ -1,0 +1,46 @@
+{
+  "id": "not-empty-passes",
+  "description": "notEmpty passes for non-whitespace strings, non-empty collections, numbers, and booleans.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "check",
+            "name": "Check",
+            "action": "test.ok",
+            "params": {},
+            "expect": [
+              { "path": "text", "notEmpty": true },
+              { "path": "items", "notEmpty": true },
+              { "path": "map", "notEmpty": true },
+              { "path": "count", "notEmpty": true },
+              { "path": "flag", "notEmpty": true },
+              { "path": "zero", "notEmpty": true }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": {
+      "result": {
+        "text": "ok",
+        "items": [1],
+        "map": { "a": 1 },
+        "count": 0,
+        "flag": false,
+        "zero": 0
+      }
+    }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"]
+  }
+}

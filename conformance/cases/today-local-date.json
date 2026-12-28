@@ -1,0 +1,52 @@
+{
+  "id": "today-local-date",
+  "description": "$today and $today.iso are local YYYY-MM-DD; day/month/year are unpadded integers.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "dates",
+            "name": "Dates",
+            "action": "test.echo",
+            "params": {
+              "today": "$today",
+              "iso": "$today.iso",
+              "day": "$today.day",
+              "month": "$today.month",
+              "year": "$today.year"
+            },
+            "expect": [
+              {
+                "path": "today",
+                "matches": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              {
+                "path": "iso",
+                "matches": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              { "path": "day", "matches": "^[1-9][0-9]?$" },
+              { "path": "month", "matches": "^[1-9][0-9]?$" },
+              { "path": "year", "matches": "^[0-9]{4}$" },
+              { "path": "equal", "equals": true }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.echo": {
+      "echoParams": true,
+      "equalKeys": ["today", "iso"]
+    }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"]
+  }
+}

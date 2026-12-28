@@ -149,6 +149,57 @@ describe('loadCatalog / validateCatalog', () => {
     expect(issues.some((i) => i.message.includes('"nope"'))).toBe(true);
   });
 
+  it('rejects equals: null and notEquals: null', () => {
+    const withEquals = validateCatalog({
+      fannyFlow: '1.0',
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'bad',
+              name: 'Bad',
+              action: 'test.ok',
+              expect: [{ path: 'status', equals: null }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      withEquals.some(
+        (i) =>
+          i.path.includes('equals') && i.message.toLowerCase().includes('null'),
+      ),
+    ).toBe(true);
+
+    const withNotEquals = validateCatalog({
+      fannyFlow: '1.0',
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'bad',
+              name: 'Bad',
+              action: 'test.ok',
+              expect: [{ path: 'status', notEquals: null }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      withNotEquals.some(
+        (i) =>
+          i.path.includes('notEquals') &&
+          i.message.toLowerCase().includes('null'),
+      ),
+    ).toBe(true);
+  });
+
   it('parses JSON strings', () => {
     const result = loadCatalog(
       JSON.stringify({

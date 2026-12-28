@@ -1,0 +1,32 @@
+{
+  "id": "schema-equals-null-rejected",
+  "description": "JSON Schema rejects equals: null and notEquals: null.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "bad-equals",
+            "name": "Bad equals",
+            "action": "test.ok",
+            "params": {},
+            "expect": [{ "path": "status", "equals": null }]
+          },
+          {
+            "id": "bad-not-equals",
+            "name": "Bad notEquals",
+            "action": "test.ok",
+            "params": {},
+            "expect": [{ "path": "status", "notEquals": null }]
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "schemaError": true
+  }
+}
