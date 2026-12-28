@@ -1,0 +1,30 @@
+{
+  "id": "version-newer-minor",
+  "description": "Same major, newer minor loads with a warning.",
+  "catalog": {
+    "fannyFlow": "1.99",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "ok",
+            "name": "Ok",
+            "action": "test.ok",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "status": "ok" } }
+  },
+  "expect": {
+    "catalogWarning": true,
+    "flow": "pass",
+    "stepOutcomes": ["success"]
+  }
+}

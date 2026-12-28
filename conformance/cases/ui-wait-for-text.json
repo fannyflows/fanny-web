@@ -1,0 +1,31 @@
+{
+  "id": "ui-wait-for-text",
+  "description": "ui.waitFor succeeds when the finder matches.",
+  "requires": ["ui"],
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "layer": "ui",
+        "steps": [
+          {
+            "id": "wait",
+            "name": "Wait",
+            "action": "ui.waitFor",
+            "params": { "text": "Ready", "timeoutSeconds": 2 }
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "ui": {
+    "labelText": "Ready"
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "ui-identifier-miss",
+  "description": "A missing Semantics.identifier fails the step.",
+  "requires": ["ui"],
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "layer": "ui",
+        "steps": [
+          {
+            "id": "wait",
+            "name": "Wait",
+            "action": "ui.waitFor",
+            "params": {
+              "identifier": "missingButton",
+              "timeoutSeconds": 0.2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "ui": {
+    "buttonText": "Go",
+    "buttonIdentifier": "goButton"
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed"],
+    "errorContains": "identifier"
+  }
+}

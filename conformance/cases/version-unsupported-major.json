@@ -1,0 +1,24 @@
+{
+  "id": "version-unsupported-major",
+  "description": "A different major is rejected before any step runs.",
+  "catalog": {
+    "fannyFlow": "2.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "ok",
+            "name": "Ok",
+            "action": "test.ok",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "catalogError": true
+  }
+}

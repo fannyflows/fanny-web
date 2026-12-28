@@ -1,0 +1,39 @@
+{
+  "id": "ui-tap-by-text",
+  "description": "ui.tap activates the element matched by visible text.",
+  "requires": ["ui"],
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "layer": "ui",
+        "steps": [
+          {
+            "id": "tap",
+            "name": "Tap",
+            "action": "ui.tap",
+            "params": { "text": "Go" }
+          },
+          {
+            "id": "read",
+            "name": "Read",
+            "action": "ui.readText",
+            "params": { "text": "Done" },
+            "expect": [{ "path": "text", "contains": "Done" }]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "ui": {
+    "buttonText": "Go",
+    "afterTapText": "Done"
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success", "success"]
+  }
+}

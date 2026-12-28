@@ -1,0 +1,45 @@
+{
+  "id": "variables-extract-interpolate",
+  "description": "extract stores values; later params interpolate $vars and $steps.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "seed",
+            "name": "Seed",
+            "action": "test.seed",
+            "params": {},
+            "extract": { "name": "value" }
+          },
+          {
+            "id": "use",
+            "name": "Use",
+            "action": "test.echo",
+            "params": {
+              "greeting": "Hi $vars.name",
+              "fromStep": "$steps[0].name"
+            },
+            "expect": [
+              { "path": "greeting", "equals": "Hi Ada" },
+              { "path": "fromStep", "equals": "Ada" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.seed": { "result": { "value": "Ada" } },
+    "test.echo": { "echoParams": true }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success", "success"],
+    "vars": { "name": "Ada" }
+  }
+}

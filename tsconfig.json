@@ -20,6 +20,6 @@
     "outDir": "dist",
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src"],
+  "include": ["src", "schema"],
   "exclude": ["dist", "node_modules"]
 }

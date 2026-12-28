@@ -1,0 +1,31 @@
+{
+  "id": "repeat-times",
+  "description": "repeat.times runs the action that many times.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "loop",
+            "name": "Loop",
+            "action": "test.count",
+            "params": {},
+            "repeat": { "times": 3 },
+            "expect": [{ "path": "iterations", "equals": 3 }]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.count": { "result": { "tick": true } }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"]
+  }
+}
