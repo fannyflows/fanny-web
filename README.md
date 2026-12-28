@@ -22,7 +22,7 @@ npm install fanny-web
 
 ## Loading and validating flows
 
-This package ships the portable **core** of format 1.0 (no DOM runner yet):
+This package ships the portable **core** of format 1.0:
 
 ```ts
 import {
@@ -52,24 +52,27 @@ Details: [doc/loading-flows.md](./doc/loading-flows.md).
 import { createRunner, loadCatalog } from 'fanny-web';
 
 const { catalog } = loadCatalog(json);
-const runner = createRunner({ enabled: import.meta.env.DEV, catalog });
+const runner = createRunner({
+  enabled: import.meta.env.DEV,
+  catalog,
+  dom: true,
+});
 runner.registerAction('app.ping', async () => ({ ok: true }));
 const result = await runner.runFlow('checkout');
 ```
 
 The runner expands `ui.runFlow`, evaluates `require` / `when` / `expect`,
 honours `retry`, `continueOnFail`, `alwaysRun`, and records step outcomes for
-later reporting. Portable `ui.*` actions are not available until the DOM
-driver lands. Details: [doc/runner.md](./doc/runner.md).
+later reporting. Details: [doc/runner.md](./doc/runner.md).
 
-## Web mapping (preview)
+## DOM driver
 
-Format 1.0 defines how portable finders and a few actions map to the DOM
-(`identifier` → `data-testid` by default, `extensions.web.selector`,
-`ui.hideKeyboard` / `ui.back`). This package exports the typed defaults
-(`DEFAULT_TEST_ID_ATTRIBUTE`, `FLUTTER_ONLY_FINDER_KEYS`, …) for hosts to
-wire; the DOM driver itself is not included yet.
-See [doc/web-mapping.md](./doc/web-mapping.md).
+Pass `dom: true` (or `createDomDriver({ root, testIdAttribute })`) to run
+portable `ui.*` actions on the page. `identifier` matches `data-testid` by
+default; `extensions.web.selector` wins when present. Password field values
+are masked in results and hooks.
+Details: [doc/dom.md](./doc/dom.md). Mapping constants:
+[doc/web-mapping.md](./doc/web-mapping.md).
 
 ## Safety
 

@@ -2,7 +2,7 @@
  * Web runtime mapping for Fanny Flow Format 1.0.
  * Spec: https://fannyflows.dev/spec/ (Web runtime mapping)
  *
- * Constants and types only — the DOM driver lands in a later release.
+ * Constants used by the DOM driver (`createDomDriver`).
  */
 
 /** Default HTML attribute matched by the portable `identifier` finder. */

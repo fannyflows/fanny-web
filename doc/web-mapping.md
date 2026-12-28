@@ -1,7 +1,7 @@
 # Web runtime mapping
 
 How Fanny Flow Format 1.0 maps when a runner targets the browser. The DOM
-driver is not in this package yet; these are the constants hosts should wire.
+driver implements this mapping; see [dom.md](./dom.md).
 
 | Concern                   | Web behaviour                                                                                                    |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |

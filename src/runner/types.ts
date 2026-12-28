@@ -1,3 +1,4 @@
+import type { DomDriver, DomDriverOptions } from '../dom/types.js';
 import type { FannyCatalog, FannyFlow, FannyStep } from '../types.js';
 
 /** Recorded outcome of one step attempt (kept after retries). */
@@ -107,6 +108,11 @@ export type CreateRunnerOptions = {
   /** Optional confirm gate for actions registered with `mutates: true`. */
   confirmMutatingAction?: ConfirmMutatingAction;
   hooks?: RunnerHooks;
+  /**
+   * Attach a DOM driver so portable `ui.*` actions run against the page.
+   * `true` uses `createDomDriver()` defaults. Omit to leave `ui.*` unavailable.
+   */
+  dom?: boolean | DomDriver | DomDriverOptions;
 };
 
 export type RunFlowOptions = {

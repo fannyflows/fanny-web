@@ -12,5 +12,5 @@ Recommended pattern:
 3. Never enable Fanny from a public URL, query param, or remote config that
    regular users can flip.
 
-The placeholder `createFannyWeb({ enabled })` option exists so hosts can wire
-this gate before the engine lands.
+Pass `enabled: true` to `createRunner` / `createFannyWeb` only when that
+flag is on.

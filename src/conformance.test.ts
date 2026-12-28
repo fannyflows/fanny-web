@@ -1,13 +1,12 @@
 /**
- * Spec conformance cases for the portable core + flow runner.
- * UI/DOM cases stay skipped until the DOM driver lands.
+ * Spec conformance cases for the portable core, flow runner, and DOM driver.
  *
  * Source: https://github.com/fannyflows/fanny/tree/main/spec/conformance
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   CatalogValidationError,
   createRunner,
@@ -27,6 +26,13 @@ type HandlerStub = {
   failTimes?: number;
 };
 
+type UiFixture = {
+  buttonText?: string;
+  afterTapText?: string;
+  labelText?: string;
+  buttonIdentifier?: string;
+};
+
 type ConformanceCase = {
   id: string;
   description: string;
@@ -35,7 +41,7 @@ type ConformanceCase = {
   catalog: Record<string, unknown>;
   runFlowId?: string;
   handlers?: Record<string, HandlerStub>;
-  ui?: Record<string, unknown>;
+  ui?: UiFixture;
   expect: {
     catalogError?: boolean;
     catalogWarning?: boolean;
@@ -65,15 +71,6 @@ function readCase(file: string): ConformanceCase {
 const allFiles = readdirSync(casesDir)
   .filter((name) => name.endsWith('.json'))
   .sort();
-
-/** Needs live DOM / UI driver. */
-const UI_PENDING = new Set([
-  'ui-exact-text-miss',
-  'ui-identifier-miss',
-  'ui-identifier-tap',
-  'ui-tap-by-text',
-  'ui-wait-for-text',
-]);
 
 const OTHER_PLATFORMS = [
   'ios',
@@ -139,6 +136,36 @@ function registerStubs(
   }
 }
 
+/** jsdom stand-in for the Flutter conformance widget harness. */
+function mountUiFixture(ui: UiFixture | undefined): void {
+  document.body.replaceChildren();
+  if (!ui) return;
+  const root = document.createElement('div');
+  if (ui.labelText) {
+    const label = document.createElement('p');
+    label.textContent = ui.labelText;
+    root.appendChild(label);
+  }
+  if (ui.buttonText) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = ui.buttonText;
+    if (ui.buttonIdentifier) {
+      button.setAttribute('data-testid', ui.buttonIdentifier);
+    }
+    button.addEventListener('click', () => {
+      if (!ui.afterTapText) return;
+      if (root.querySelector('[data-after-tap]')) return;
+      const done = document.createElement('span');
+      done.setAttribute('data-after-tap', 'true');
+      done.textContent = ui.afterTapText;
+      root.appendChild(done);
+    });
+    root.appendChild(button);
+  }
+  document.body.appendChild(root);
+}
+
 function mergedVars(result: FlowRunResult): Record<string, unknown> {
   const merged: Record<string, unknown> = {};
   for (const step of result.steps) {
@@ -154,17 +181,24 @@ async function runCase(
   catalog: FannyCatalog,
   platform: string,
 ): Promise<FlowRunResult> {
+  const needsUi = c.requires?.includes('ui') === true;
+  if (needsUi) mountUiFixture(c.ui);
   const runner = createRunner({
     enabled: true,
     catalog,
     platform,
     seed: c.seed,
+    ...(needsUi ? { dom: true } : {}),
   });
   registerStubs(runner, c.handlers);
   return runner.runFlow(c.runFlowId!, { seed: c.seed, catalog });
 }
 
 describe('spec conformance', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
   it('ships every published case file', () => {
     expect(allFiles.length).toBe(29);
   });
@@ -186,13 +220,6 @@ describe('spec conformance', () => {
         const issues = validateCatalog(c.catalog);
         expect(issues.length).toBeGreaterThan(0);
         expect(() => loadCatalog(c.catalog)).toThrow(CatalogValidationError);
-      });
-      continue;
-    }
-
-    if (UI_PENDING.has(c.id) || c.requires?.includes('ui')) {
-      it.skip(`${c.id}: pending (needs DOM / UI driver) — ${c.description}`, () => {
-        /* DOM */
       });
       continue;
     }
@@ -231,7 +258,6 @@ describe('spec conformance', () => {
 
       if (!c.runFlowId) return;
 
-      // Expansion-only smoke for shared-flow is covered by the full run below.
       if (c.id === 'shared-flow-runflow') {
         const expanded = expandFlow(
           loaded.catalog.flows.find((f) => f.id === c.runFlowId)!,
