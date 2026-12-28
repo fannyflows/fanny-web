@@ -75,6 +75,25 @@ export {
 } from './web.js';
 export type { FlutterOnlyFinderKey, WebFinderConfig } from './web.js';
 
+export { createRunner } from './runner/runner.js';
+export type { FannyRunner } from './runner/runner.js';
+export type {
+  StepOutcome,
+  FlowRunStatus,
+  StepRunResult,
+  FlowRunResult,
+  ActionContext,
+  ActionHandler,
+  RegisterActionOptions,
+  ConfirmMutatingAction,
+  StepStartEvent,
+  StepEndEvent,
+  FlowEndEvent,
+  RunnerHooks,
+  CreateRunnerOptions,
+  RunFlowOptions,
+} from './runner/types.js';
+
 export type {
   JsonValue,
   FannyExtensions,
@@ -89,7 +108,7 @@ export type {
 } from './types.js';
 
 /**
- * Options for creating a Fanny Web host stub.
+ * Options for creating a Fanny Web host.
  *
  * Fanny must only be enabled behind a development or feature flag so
  * end users never see it.
@@ -102,7 +121,7 @@ export type FannyWebOptions = {
 };
 
 /**
- * Minimal host stub. The step runner / HUD land in later releases.
+ * Minimal host stub. Prefer {@link createRunner} to execute flows.
  */
 export type FannyWeb = {
   readonly formatVersion: FannyFlowFormatVersion;
@@ -111,6 +130,8 @@ export type FannyWeb = {
 
 /**
  * Create a minimal Fanny Web host stub.
+ *
+ * Use {@link createRunner} with the same `enabled` flag to run flows.
  */
 export function createFannyWeb(options: FannyWebOptions): FannyWeb {
   return {

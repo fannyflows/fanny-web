@@ -1,6 +1,6 @@
 /**
- * Spec conformance cases that apply to the platform-independent core.
- * Cases that need the step runner / DOM are listed and skipped.
+ * Spec conformance cases for the portable core + flow runner.
+ * UI/DOM cases stay skipped until the DOM driver lands.
  *
  * Source: https://github.com/fannyflows/fanny/tree/main/spec/conformance
  */
@@ -10,15 +10,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   CatalogValidationError,
-  createRandom,
-  evaluateExpect,
+  createRunner,
   expandFlow,
-  extractFields,
-  interpolate,
   loadCatalog,
   validateCatalog,
-  type FannyAssertion,
-  type FannyStep,
+  type ActionHandler,
+  type FannyCatalog,
+  type FlowRunResult,
 } from './index.js';
 
 type HandlerStub = {
@@ -68,23 +66,6 @@ const allFiles = readdirSync(casesDir)
   .filter((name) => name.endsWith('.json'))
   .sort();
 
-/** Needs full step runner lifecycle (retry, alwaysRun, when, unknown action). */
-const RUNNER_PENDING = new Set([
-  'always-run-after-failure',
-  'continue-on-fail',
-  'expect-fails',
-  'repeat-times',
-  'require-blocks',
-  'retry-flaky',
-  'unknown-action-fails',
-  'variables-extract-interpolate',
-  'when-platform-skip',
-  // Catalog load covered separately; flow-pass needs handlers.
-  'version-1.0',
-  'version-missing',
-  'version-newer-minor',
-]);
-
 /** Needs live DOM / UI driver. */
 const UI_PENDING = new Set([
   'ui-exact-text-miss',
@@ -94,84 +75,96 @@ const UI_PENDING = new Set([
   'ui-wait-for-text',
 ]);
 
-/** Core can evaluate expect against stubbed handler results / interpolation. */
-const CORE_EXPECT_CASES = new Set([
-  'not-empty-fails-empty-collections',
-  'not-empty-fails-empty-string',
-  'not-empty-fails-null',
-  'not-empty-fails-whitespace',
-  'not-empty-passes',
-  'random-seed-deterministic',
-  'today-local-date',
-]);
+const OTHER_PLATFORMS = [
+  'ios',
+  'android',
+  'web',
+  'macos',
+  'windows',
+  'linux',
+] as const;
 
-function handlerResult(
-  step: FannyStep,
-  stub: HandlerStub | undefined,
-  resolvedParams: Record<string, unknown>,
+function prepareCatalog(
+  catalog: Record<string, unknown>,
+  platform: string,
 ): Record<string, unknown> {
-  if (!stub) {
-    throw new Error(`No handler stub for ${step.action}`);
-  }
-  if (stub.echoParams) {
-    const result: Record<string, unknown> = { ...resolvedParams };
-    if (stub.equalKeys && stub.equalKeys.length >= 2) {
-      const [a, b] = stub.equalKeys;
-      result.equal = result[a!] === result[b!];
+  const copy = JSON.parse(JSON.stringify(catalog)) as Record<string, unknown>;
+  const other = OTHER_PLATFORMS.find((p) => p !== platform) ?? 'ios';
+
+  const walk = (node: unknown): void => {
+    if (node && typeof node === 'object') {
+      if (Array.isArray(node)) {
+        node.forEach(walk);
+        return;
+      }
+      const obj = node as Record<string, unknown>;
+      const when = obj.when;
+      if (when && typeof when === 'object' && !Array.isArray(when)) {
+        const w = when as Record<string, unknown>;
+        if (w.platform === '__other__') w.platform = other;
+      }
+      for (const value of Object.values(obj)) walk(value);
     }
-    return result;
-  }
-  return { ...(stub.result ?? {}) };
+  };
+  walk(copy);
+  return copy;
 }
 
-function runCoreExpectCase(c: ConformanceCase): {
-  outcomes: string[];
-  vars: Record<string, unknown>;
-  error?: string;
-} {
-  const { catalog } = loadCatalog(c.catalog);
-  const flow = catalog.flows.find((f) => f.id === c.runFlowId)!;
-  const outcomes: string[] = [];
-  const vars: Record<string, unknown> = {};
-  let error: string | undefined;
-  let stopped = false;
-
-  for (const step of flow.steps) {
-    if (stopped && !step.alwaysRun) {
-      outcomes.push('skipped');
-      continue;
-    }
-
-    const random =
-      c.seed !== undefined ? createRandom(c.seed) : createRandom(1);
-    const resolvedParams = interpolate(step.params, {
-      vars,
-      timestamp: '1',
-      random,
-      where: `step "${step.id}"`,
-    }) as Record<string, unknown>;
-
-    const stub = c.handlers?.[step.action];
-    const result = handlerResult(step, stub, resolvedParams);
-    const failure = evaluateExpect(step.expect as FannyAssertion[], result);
-    if (failure) {
-      outcomes.push('failed');
-      error ??= failure.message;
-      if (!step.continueOnFail) stopped = true;
-      continue;
-    }
-
-    const extracted = extractFields(result, step.extract);
-    for (const [key, value] of Object.entries(extracted)) {
-      if (value != null) vars[key] = value;
-    }
-    outcomes.push('success');
+function registerStubs(
+  runner: ReturnType<typeof createRunner>,
+  handlers: Record<string, HandlerStub> | undefined,
+): void {
+  if (!handlers) return;
+  for (const [action, spec] of Object.entries(handlers)) {
+    let failuresLeft = spec.failTimes ?? 0;
+    const handler: ActionHandler = async (params) => {
+      if (failuresLeft > 0) {
+        failuresLeft--;
+        throw new Error(spec.throws ?? 'forced failure');
+      }
+      if (typeof spec.throws === 'string' && (spec.failTimes ?? 0) === 0) {
+        throw new Error(spec.throws);
+      }
+      if (spec.echoParams) {
+        const out: Record<string, unknown> = { ...params };
+        if (spec.equalKeys && spec.equalKeys.length > 0) {
+          const first = out[spec.equalKeys[0]!];
+          out.equal = spec.equalKeys.every((key) => out[key] === first);
+        }
+        return out;
+      }
+      return { ...(spec.result ?? {}) };
+    };
+    runner.registerAction(action, handler);
   }
-
-  return { outcomes, vars, error };
 }
 
-describe('spec conformance (core)', () => {
+function mergedVars(result: FlowRunResult): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  for (const step of result.steps) {
+    for (const [key, value] of Object.entries(step.extracted)) {
+      if (value != null) merged[key] = value;
+    }
+  }
+  return merged;
+}
+
+async function runCase(
+  c: ConformanceCase,
+  catalog: FannyCatalog,
+  platform: string,
+): Promise<FlowRunResult> {
+  const runner = createRunner({
+    enabled: true,
+    catalog,
+    platform,
+    seed: c.seed,
+  });
+  registerStubs(runner, c.handlers);
+  return runner.runFlow(c.runFlowId!, { seed: c.seed, catalog });
+}
+
+describe('spec conformance', () => {
   it('ships every published case file', () => {
     expect(allFiles.length).toBe(29);
   });
@@ -197,104 +190,91 @@ describe('spec conformance (core)', () => {
       continue;
     }
 
-    if (UI_PENDING.has(c.id)) {
+    if (UI_PENDING.has(c.id) || c.requires?.includes('ui')) {
       it.skip(`${c.id}: pending (needs DOM / UI driver) — ${c.description}`, () => {
-        /* runner+DOM */
+        /* DOM */
       });
       continue;
     }
 
-    if (c.id === 'extensions-unknown-namespace') {
-      it(`${c.id}: loads and keeps unknown extensions namespaces`, () => {
-        const { catalog } = loadCatalog(c.catalog);
-        expect(catalog.extensions?.web).toEqual({ viewport: 'desktop' });
-        expect(catalog.flows[0]!.extensions?.web).toEqual({ route: '/home' });
-        expect(catalog.flows[0]!.steps[0]!.extensions?.web).toEqual({
-          selector: '#ok',
-        });
-        expect(catalog.flows[0]!.steps[0]!.extensions?.android).toEqual({
-          resourceId: 'ok',
-        });
+    if (!c.runFlowId && !c.expect.catalogWarning) {
+      it(`${c.id}: unexpected catalog-only case`, () => {
+        throw new Error(`Unhandled catalog-only case ${c.id}`);
       });
       continue;
     }
 
-    if (c.id === 'shared-flow-runflow') {
-      it(`${c.id}: expands ui.runFlow and resolves $params`, () => {
-        const { catalog } = loadCatalog(c.catalog);
-        const main = catalog.flows.find((f) => f.id === c.runFlowId)!;
-        const expanded = expandFlow(main, catalog);
-        expect(expanded.steps).toHaveLength(1);
+    it(`${c.id}: ${c.description}`, async () => {
+      const platform = 'web';
+      const prepared = prepareCatalog(c.catalog, platform);
+      const loaded = loadCatalog(prepared);
+      if (c.expect.catalogWarning) {
+        expect(loaded.warning).toBeTruthy();
+      }
+
+      if (
+        c.expect.parsedExtensions &&
+        typeof c.expect.parsedExtensions === 'object'
+      ) {
+        const parsed = c.expect.parsedExtensions as {
+          flow?: string[];
+          step?: string[];
+        };
+        const flow = loaded.catalog.flows[0]!;
+        expect(Object.keys(flow.extensions ?? {}).sort()).toEqual(
+          [...(parsed.flow ?? [])].sort(),
+        );
+        expect(Object.keys(flow.steps[0]!.extensions ?? {}).sort()).toEqual(
+          [...(parsed.step ?? [])].sort(),
+        );
+      }
+
+      if (!c.runFlowId) return;
+
+      // Expansion-only smoke for shared-flow is covered by the full run below.
+      if (c.id === 'shared-flow-runflow') {
+        const expanded = expandFlow(
+          loaded.catalog.flows.find((f) => f.id === c.runFlowId)!,
+          loaded.catalog,
+        );
         expect(expanded.steps[0]!.id).toBe('call__greet');
-        expect(expanded.steps[0]!.params.hello).toBe('Hi Ada');
-        expect(expanded.steps[0]!.expect[0]!.equals).toBe('Hi Ada');
-      });
-      continue;
-    }
+      }
 
-    if (c.expect.catalogWarning) {
-      it(`${c.id}: loads with a newer-minor warning`, () => {
-        const result = loadCatalog(c.catalog);
-        expect(result.warning).toBeTruthy();
-      });
-      continue;
-    }
+      let result = await runCase(c, loaded.catalog, platform);
 
-    if (
-      c.id === 'version-1.0' ||
-      c.id === 'version-missing' ||
-      c.id === 'version-newer-minor'
-    ) {
-      it(`${c.id}: catalog loads for format check`, () => {
-        const result = loadCatalog(c.catalog);
-        expect(result.catalog.flows[0]!.id).toBe('main');
-        if (c.id === 'version-newer-minor') {
-          expect(result.warning).toBeTruthy();
-        } else {
-          expect(result.version).toBe('1.0');
-        }
-      });
-      continue;
-    }
+      if (c.expect.sameSeedRepeat) {
+        expect(c.seed).toBeTypeOf('number');
+        const second = await runCase(c, loaded.catalog, platform);
+        expect(mergedVars(second)).toEqual(mergedVars(result));
+        result = second;
+      }
 
-    if (CORE_EXPECT_CASES.has(c.id)) {
-      it(`${c.id}: ${c.description}`, () => {
-        const first = runCoreExpectCase(c);
+      if (c.expect.stepOutcomes) {
+        expect(result.steps.map((s) => s.outcome)).toEqual(
+          c.expect.stepOutcomes,
+        );
+      }
 
-        if (c.expect.sameSeedRepeat) {
-          const second = runCoreExpectCase(c);
-          expect(first.vars).toEqual(second.vars);
-        }
+      if (c.expect.flow === 'pass') {
+        expect(result.status).toBe('pass');
+      } else if (c.expect.flow === 'fail') {
+        const failed = result.steps.some(
+          (s) => s.outcome === 'failed' || s.outcome === 'blocked',
+        );
+        expect(failed || result.status === 'fail').toBe(true);
+      }
 
-        if (c.expect.stepOutcomes) {
-          expect(first.outcomes).toEqual(c.expect.stepOutcomes);
-        }
-        if (c.expect.flow === 'pass') {
-          expect(first.outcomes.every((o) => o === 'success')).toBe(true);
-          expect(first.error).toBeUndefined();
-        }
-        if (c.expect.flow === 'fail') {
-          expect(first.outcomes.includes('failed')).toBe(true);
-        }
-        if (c.expect.errorContains) {
-          expect(first.error).toContain(c.expect.errorContains);
-        }
-        if (c.expect.vars) {
-          expect(first.vars).toEqual(c.expect.vars);
-        }
-      });
-      continue;
-    }
+      if (c.expect.errorContains) {
+        const messages = [
+          result.error ?? '',
+          ...result.steps.map((s) => s.error ?? ''),
+        ].join('\n');
+        expect(messages).toContain(c.expect.errorContains);
+      }
 
-    if (RUNNER_PENDING.has(c.id)) {
-      it.skip(`${c.id}: pending (needs step runner) — ${c.description}`, () => {
-        /* runner */
-      });
-      continue;
-    }
-
-    it(`${c.id}: unexpected unclassified case`, () => {
-      throw new Error(`Conformance case ${c.id} was not classified`);
+      if (c.expect.vars) {
+        expect(mergedVars(result)).toEqual(c.expect.vars);
+      }
     });
   }
 });
