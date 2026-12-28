@@ -33,7 +33,8 @@ All listed constraints must hold (AND).
 | Flutter-only keys         | `key`, `type`, `icon`, `withinKey`, `withinType`, `scopeType` fail with status `unsupported`. |
 
 Waits poll until the finder matches or `timeoutSeconds` elapses (driver
-default 15s). Polling honours the step deadline and `AbortSignal`.
+default 15s). Fractional seconds are allowed. Polling honours the step
+deadline and `AbortSignal`.
 
 ## Actions
 

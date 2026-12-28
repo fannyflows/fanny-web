@@ -1,0 +1,51 @@
+{
+  "id": "always-run-require-still-applies",
+  "description": "alwaysRun cleanup still evaluates require; a failing require is blocked.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "boom",
+            "name": "Boom",
+            "action": "test.boom",
+            "params": {}
+          },
+          {
+            "id": "skipped",
+            "name": "Skipped",
+            "action": "test.shouldNotRun",
+            "params": {}
+          },
+          {
+            "id": "cleanup",
+            "name": "Cleanup",
+            "action": "test.shouldNotRun",
+            "params": {},
+            "alwaysRun": true,
+            "require": [
+              {
+                "path": "$vars.missing",
+                "notEmpty": true,
+                "message": "Cleanup blocked"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.boom": { "throws": "boom" },
+    "test.shouldNotRun": { "throws": "should not run" }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed", "skipped", "blocked"],
+    "errorContains": "boom"
+  }
+}
