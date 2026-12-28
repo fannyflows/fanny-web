@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Flow runner: `createRunner` / `runFlow` with action registry, step outcomes
+  (`success` / `failed` / `blocked` / `skipped` / `flaky`), `retry`,
+  `continueOnFail`, `alwaysRun`, `when.platform`, `repeat.times`, timeouts,
+  AbortSignal cancellation, and step/flow hooks
+- Mutating actions via `registerAction(..., { mutates: true })` and optional
+  `confirmMutatingAction`; `ui.*` actions fail as not available until DOM
+- Docs: [doc/runner.md](./doc/runner.md); README run section
 - Sync with format repo clarifications: `$today` / `$today.iso` local date,
   `notEmpty` trim rules, schema ban on `equals`/`notEquals` null, seeded
   `$random` same-runtime only
