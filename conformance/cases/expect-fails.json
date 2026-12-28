@@ -1,0 +1,37 @@
+{
+  "id": "expect-fails",
+  "description": "A failing expect records failed.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "check",
+            "name": "Check",
+            "action": "test.ok",
+            "params": {},
+            "expect": [
+              {
+                "path": "status",
+                "equals": "ready",
+                "message": "Status mismatch"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "status": "pending" } }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed"],
+    "errorContains": "Status mismatch"
+  }
+}

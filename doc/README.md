@@ -5,6 +5,7 @@ project notes that would clutter that page.
 
 ## Contents
 
+- [Loading flows](./loading-flows.md) — catalogs, expansion, tokens, assertions
 - [Development](./development.md) — scripts, tooling, and local checks
 - [Feature flag](./feature-flag.md) — why Fanny must stay gated
 

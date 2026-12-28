@@ -1,0 +1,35 @@
+{
+  "id": "ui-exact-text-miss",
+  "description": "exactText fails when only a substring is present.",
+  "requires": ["ui"],
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "layer": "ui",
+        "steps": [
+          {
+            "id": "wait",
+            "name": "Wait",
+            "action": "ui.waitFor",
+            "params": {
+              "text": "Ready",
+              "exactText": true,
+              "timeoutSeconds": 0.2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "ui": {
+    "labelText": "Almost Ready now"
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed"]
+  }
+}

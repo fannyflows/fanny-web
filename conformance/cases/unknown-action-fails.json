@@ -1,0 +1,28 @@
+{
+  "id": "unknown-action-fails",
+  "description": "An unregistered action fails the step clearly.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "missing",
+            "name": "Missing",
+            "action": "test.missing",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {},
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed"],
+    "errorContains": "test.missing"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "id": "continue-on-fail",
+  "description": "continueOnFail records failure and runs the next step.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "first",
+            "name": "First",
+            "action": "test.ok",
+            "params": {}
+          },
+          {
+            "id": "soft",
+            "name": "Soft",
+            "action": "test.boom",
+            "params": {},
+            "continueOnFail": true
+          },
+          {
+            "id": "after",
+            "name": "After",
+            "action": "test.kept",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "status": "ok" } },
+    "test.boom": { "throws": "soft fail" },
+    "test.kept": { "result": { "kept": true } }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success", "failed", "success"]
+  }
+}

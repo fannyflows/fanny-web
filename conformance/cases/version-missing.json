@@ -1,0 +1,28 @@
+{
+  "id": "version-missing",
+  "description": "A catalog without fannyFlow is read as 1.0 and runs.",
+  "catalog": {
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "ok",
+            "name": "Ok",
+            "action": "test.ok",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "status": "ok" } }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"]
+  }
+}

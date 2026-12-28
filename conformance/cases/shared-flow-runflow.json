@@ -1,0 +1,43 @@
+{
+  "id": "shared-flow-runflow",
+  "description": "ui.runFlow inlines a child and resolves $params.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "child",
+        "name": "Child",
+        "hidden": true,
+        "steps": [
+          {
+            "id": "greet",
+            "name": "Greet",
+            "action": "test.echo",
+            "params": { "hello": "Hi $params.who" },
+            "expect": [{ "path": "hello", "equals": "Hi Ada" }]
+          }
+        ]
+      },
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "call",
+            "name": "Call",
+            "action": "ui.runFlow",
+            "params": { "flowId": "child", "who": "Ada" }
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.echo": { "echoParams": true }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"]
+  }
+}

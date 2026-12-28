@@ -1,0 +1,30 @@
+{
+  "id": "retry-flaky",
+  "description": "A success after a failed attempt is recorded as flaky.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "flaky",
+            "name": "Flaky",
+            "action": "test.flaky",
+            "params": {},
+            "retry": 1
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.flaky": { "failTimes": 1, "result": { "ok": true } }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["flaky"]
+  }
+}

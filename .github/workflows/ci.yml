@@ -25,6 +25,9 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Schema sync
+        run: npm run check:schema
+
       - name: Lint
         run: npm run lint
 
