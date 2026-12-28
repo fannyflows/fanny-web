@@ -4,7 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Fanny Flow Format 1.0 core: `loadCatalog` / `validateCatalog` with schema
+  validation and path-annotated errors
+- Vendored `schema/1.0.json` plus `npm run check:schema` (CI) for
+  byte-for-byte sync with the published schema
+- `fannyFlow` version handling (default `1.0`, reject bad / wrong-major,
+  warn on newer minor); `$schema` and unknown `extensions` ignored
+- `expandFlow` for `ui.runFlow` (id prefix, `$params`, depth 5, cycles)
+- `interpolate` for `$vars` / `$steps` / `$params` / `$today` / `$timestamp` /
+  `$random.*` with seeded `createRandom`
+- `evaluateRequire` / `evaluateExpect` / `extractFields` / `applyExtract`
+- End-user docs: [doc/loading-flows.md](./doc/loading-flows.md)
 - Initial TypeScript package skeleton (`fanny-web` `0.0.0`)
 - ESM + CJS builds with type declarations via tsup
 - Vitest (jsdom), ESLint, Prettier, and GitHub Actions CI
-- Placeholder public API: `FANNY_FLOW_FORMAT_VERSION` and `createFannyWeb`
+- Placeholder host stub: `FANNY_FLOW_FORMAT_VERSION` and `createFannyWeb`

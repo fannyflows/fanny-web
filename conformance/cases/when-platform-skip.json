@@ -1,0 +1,37 @@
+{
+  "id": "when-platform-skip",
+  "description": "when.platform skips the step when the host platform is not listed.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "iosOnly",
+            "name": "iOS only",
+            "action": "test.shouldNotRun",
+            "params": {},
+            "when": { "platform": "__other__" }
+          },
+          {
+            "id": "after",
+            "name": "After",
+            "action": "test.ok",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.shouldNotRun": { "throws": "should not run" },
+    "test.ok": { "result": { "status": "ok" } }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["skipped", "success"]
+  }
+}

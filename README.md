@@ -20,6 +20,32 @@ npm install fanny-web
 - Format: [https://fannyflows.dev/spec/](https://fannyflows.dev/spec/)
 - Schema: [https://fannyflows.dev/schema/1.0.json](https://fannyflows.dev/schema/1.0.json)
 
+## Loading and validating flows
+
+This package ships the portable **core** of format 1.0 (no DOM runner yet):
+
+```ts
+import {
+  loadCatalog,
+  expandFlow,
+  interpolate,
+  evaluateExpect,
+  CatalogValidationError,
+} from 'fanny-web';
+
+const { catalog, warning } = loadCatalog(json);
+if (warning) console.warn(warning);
+
+const flow = expandFlow(
+  catalog.flows.find((f) => f.id === 'checkout')!,
+  catalog,
+);
+```
+
+`loadCatalog` parses JSON, checks `fannyFlow` (default `1.0`), validates
+against schema 1.0 with path-annotated errors, and applies format defaults.
+Details: [doc/loading-flows.md](./doc/loading-flows.md).
+
 ## Safety
 
 **Enable Fanny only behind a development or feature flag.** End users must

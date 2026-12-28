@@ -1,10 +1,82 @@
 /**
- * Fanny Flow Format version this package targets.
+ * fanny-web — run Fanny Flow Format 1.0 UI flows inside a web app.
  * Spec: https://fannyflows.dev/spec/
  */
-export const FANNY_FLOW_FORMAT_VERSION = '1.0' as const;
 
-export type FannyFlowFormatVersion = typeof FANNY_FLOW_FORMAT_VERSION;
+import {
+  FANNY_FLOW_FORMAT_VERSION,
+  FANNY_SCHEMA_URL,
+  MAX_RUN_FLOW_DEPTH,
+  readFormatVersion,
+  type FannyFlowFormatVersion,
+} from './format.js';
+
+export {
+  FANNY_FLOW_FORMAT_VERSION,
+  FANNY_SCHEMA_URL,
+  MAX_RUN_FLOW_DEPTH,
+  readFormatVersion,
+};
+export type { FannyFlowFormatVersion, FormatVersionInfo } from './format.js';
+
+export { loadCatalog, validateCatalog } from './catalog.js';
+export type { LoadCatalogResult } from './catalog.js';
+
+export { expandFlow } from './expand.js';
+export type { ExpandFlowOptions } from './expand.js';
+
+export {
+  interpolate,
+  FlowTokenScope,
+  resolveValue,
+  resolveString,
+  resolveText,
+  resolveToken,
+  tokensIn,
+  isWholeToken,
+  TOKEN_PATTERN,
+} from './interpolate.js';
+export type {
+  InterpolateScope,
+  FlowToken,
+  FlowTokenKind,
+  FlowTokenValue,
+} from './interpolate.js';
+
+export {
+  evaluateAssertions,
+  evaluateRequire,
+  evaluateExpect,
+  extractFields,
+  applyExtract,
+} from './assertions.js';
+
+export { resolvePath } from './path.js';
+
+export { FlowRandom, createRandom, freshSeed, RANDOM_NAMES } from './random.js';
+export type { RandomName } from './random.js';
+
+export {
+  CatalogValidationError,
+  InterpolationError,
+  ExpandError,
+} from './errors.js';
+export type { AssertionFailure } from './errors.js';
+
+export { getVendoredSchema, validateAgainstSchema } from './validate-schema.js';
+
+export type {
+  JsonValue,
+  FannyExtensions,
+  FannyFinder,
+  FannyAssertion,
+  FannyWhen,
+  FannyRepeat,
+  FannyStep,
+  FannyFlow,
+  FannyCatalog,
+  CatalogIssue,
+} from './types.js';
 
 /**
  * Options for creating a Fanny Web host stub.
@@ -20,7 +92,7 @@ export type FannyWebOptions = {
 };
 
 /**
- * Placeholder public surface until the flow engine lands.
+ * Minimal host stub. The step runner / HUD land in later releases.
  */
 export type FannyWeb = {
   readonly formatVersion: FannyFlowFormatVersion;
@@ -29,8 +101,6 @@ export type FannyWeb = {
 
 /**
  * Create a minimal Fanny Web host stub.
- *
- * This is a placeholder API; the flow engine will land in later releases.
  */
 export function createFannyWeb(options: FannyWebOptions): FannyWeb {
   return {

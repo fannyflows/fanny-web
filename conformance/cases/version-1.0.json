@@ -1,0 +1,29 @@
+{
+  "id": "version-1.0",
+  "description": "fannyFlow 1.0 loads and runs.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "ok",
+            "name": "Ok",
+            "action": "test.ok",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "status": "ok" } }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"]
+  }
+}

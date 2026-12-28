@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fannyflows.dev/schema/1.0.json",
+  "title": "Fanny flow catalog 1.0",
+  "description": "JSON catalog of in-app UI and handler flows for the Fanny runner.",
+  "type": "object",
+  "required": ["flows"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URL for editor validation and autocompletion; ignored by the runner."
+    },
+    "fannyFlow": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$",
+      "default": "1.0",
+      "description": "Flow format version, major.minor. Read as 1.0 when omitted."
+    },
+    "flows": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/flow" }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Platform namespaces. Unknown namespaces are ignored by runners that do not implement them.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    }
+  },
+  "$defs": {
+    "flow": {
+      "type": "object",
+      "required": ["id", "name", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "domain": {
+          "type": "string",
+          "description": "Feature taxonomy shared by API and UI flows."
+        },
+        "layer": {
+          "type": "string",
+          "enum": ["ui", "mw"],
+          "description": "ui = live widget tree; mw = app/API handlers."
+        },
+        "mutates": { "type": "boolean" },
+        "excludeFromRunAll": { "type": "boolean" },
+        "hidden": {
+          "type": "boolean",
+          "description": "Hidden from the list; still callable via ui.runFlow."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Optional labels for CI filters (smoke, p0, quarantine).",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/step" }
+        },
+        "extensions": {
+          "type": "object",
+          "description": "Platform namespaces. Unknown namespaces are ignored by runners that do not implement them.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "name", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "caption": {
+          "type": "string",
+          "description": "Demo-only lower-third subtitle. Ignored in Follow and Fast; when omitted, Demo uses name."
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Handler id such as ui.tap or app.suggest."
+        },
+        "params": {
+          "type": "object",
+          "description": "Action params; UI finders use the finder fields below.",
+          "additionalProperties": true,
+          "properties": {
+            "text": { "type": "string" },
+            "key": { "type": "string" },
+            "type": { "type": "string" },
+            "icon": { "type": "string" },
+            "label": {
+              "type": "string",
+              "description": "Semantics.label, or Semantics.tooltip when label is empty."
+            },
+            "identifier": {
+              "type": "string",
+              "description": "Semantics.identifier. Exact match on the accessibility identifier."
+            },
+            "below": { "$ref": "#/$defs/finder" },
+            "above": { "$ref": "#/$defs/finder" },
+            "leftOf": {
+              "$ref": "#/$defs/finder",
+              "description": "Finder for an element this one sits to the left of."
+            },
+            "rightOf": {
+              "$ref": "#/$defs/finder",
+              "description": "Finder for an element this one sits to the right of."
+            },
+            "textRegex": {
+              "type": "string",
+              "description": "Regular expression matched against visible text and the accessibility label."
+            },
+            "checked": {
+              "type": "boolean",
+              "description": "Match a checkbox, switch, or radio by its checked state."
+            },
+            "selected": {
+              "type": "boolean",
+              "description": "Match a chip, tab, or list tile by its selected state."
+            },
+            "withinKey": { "type": "string" },
+            "withinType": { "type": "string" },
+            "enabled": { "type": "boolean" },
+            "visible": { "type": "boolean" },
+            "ignoreCase": { "type": "boolean" },
+            "exactText": { "type": "boolean" },
+            "timeoutSeconds": { "type": "number" },
+            "unique": { "type": "boolean" },
+            "force": {
+              "type": "boolean",
+              "description": "Skip the check that the target is not covered before a pointer action."
+            },
+            "index": { "type": "integer" },
+            "message": {
+              "type": "string",
+              "description": "Body for ui.confirm / ui.ask human prompts."
+            },
+            "title": {
+              "type": "string",
+              "description": "Dialog title for ui.confirm / ui.ask."
+            },
+            "yes": {
+              "type": "string",
+              "description": "Primary label for ui.confirm (default Yes)."
+            },
+            "no": {
+              "type": "string",
+              "description": "Secondary label for ui.confirm (default No)."
+            },
+            "hint": {
+              "type": "string",
+              "description": "Input hint for ui.ask."
+            },
+            "initial": {
+              "type": "string",
+              "description": "Initial text for ui.ask."
+            },
+            "l10n": {
+              "type": "string",
+              "description": "Translation key resolved through UiTextResolver.lookup, used instead of text."
+            },
+            "flowId": {
+              "type": "string",
+              "description": "ui.runFlow: id of the flow to inline. Extra params are passed to it as $params.name."
+            },
+            "fromKey": {
+              "type": "string",
+              "description": "ui.drag: ValueKey of the widget to drag. Must differ from toKey."
+            },
+            "toKey": {
+              "type": "string",
+              "description": "ui.drag: ValueKey of the drop target."
+            },
+            "placement": {
+              "type": "string",
+              "enum": ["before", "center", "after"],
+              "description": "ui.drag: where to drop relative to toKey. Omitted, the drop lands at the reorder threshold."
+            },
+            "holdMs": {
+              "type": "number",
+              "description": "Press-and-hold before moving (ui.drag default 400, ui.longPress default 500)."
+            },
+            "settleMs": {
+              "type": "number",
+              "description": "ui.drag: pause after the drop so the list can settle (default 200)."
+            },
+            "direction": {
+              "type": "string",
+              "enum": ["up", "down", "left", "right"],
+              "description": "ui.swipe / ui.scrollUntilVisible direction. Any other value silently becomes down."
+            },
+            "dialogType": {
+              "type": "string",
+              "description": "ui.confirmDialog: registered type of the dialog to wait for, e.g. AlertDialog."
+            },
+            "primaryType": {
+              "type": "string",
+              "description": "ui.confirmDialog: registered type of the confirming button."
+            },
+            "secondaryType": {
+              "type": "string",
+              "description": "ui.confirmDialog: registered type of the dismissing button, needed when button is secondary."
+            },
+            "button": {
+              "type": "string",
+              "enum": ["primary", "secondary"],
+              "description": "ui.confirmDialog: which button to tap (default primary)."
+            },
+            "thanKey": {
+              "type": "string",
+              "description": "ui.assertAbove: ValueKey that must sit below key. Must differ from key."
+            },
+            "textIndex": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "ui.readText: which text under the match to read when it holds several (default 0)."
+            },
+            "scopeType": {
+              "type": "string",
+              "description": "Registered type whose subtree bounds the search, reported as scope= in a failure."
+            },
+            "ignoreWhileLoading": {
+              "type": "boolean",
+              "description": "ui.waitUntilGone: with scopeType, keep waiting while that scope still shows a loader, instead of accepting leftover matches."
+            },
+            "failOnError": {
+              "type": "boolean",
+              "description": "ui.auditScreen / ui.auditA11y: throw when issues are found (default true). ui.auditA11y also accepts failOnIssues as an alias."
+            },
+            "failOnIssues": {
+              "type": "boolean",
+              "description": "ui.auditA11y: alias for failOnError (default true)."
+            },
+            "minTargetSize": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "ui.auditA11y: minimum interactive width/height in logical pixels (default 48)."
+            },
+            "checkContrast": {
+              "type": "boolean",
+              "description": "ui.auditA11y: sample text contrast when pixels are available (default true)."
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["touchTarget", "missingLabel", "lowContrast"]
+              },
+              "description": "ui.auditA11y: optional allow-list of checks to run."
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "ui.screenshot: file stem / identifier for the named PNG."
+            },
+            "caption": {
+              "type": "string",
+              "description": "ui.screenshot: optional label kept with the shot for export."
+            },
+            "pixelRatio": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "ui.screenshot: capture scale (default: device pixel ratio)."
+            }
+          }
+        },
+        "extract": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "require": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/assertion" }
+        },
+        "expect": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/assertion" }
+        },
+        "continueOnFail": { "type": "boolean" },
+        "alwaysRun": { "type": "boolean" },
+        "retry": { "type": "integer", "minimum": 0 },
+        "timeoutSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long this step's handler may take before the step is failed. Overrides UiFlowConfig.stepTimeout, which is unset by default. ui.confirm and ui.ask wait for a person and have no deadline."
+        },
+        "group": { "type": "string" },
+        "when": { "$ref": "#/$defs/when" },
+        "repeat": { "$ref": "#/$defs/repeat" },
+        "extensions": {
+          "type": "object",
+          "description": "Platform namespaces. Unknown namespaces are ignored by runners that do not implement them.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "finder": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "text": { "type": "string" },
+        "key": { "type": "string" },
+        "type": { "type": "string" },
+        "icon": { "type": "string" },
+        "label": { "type": "string" },
+        "identifier": { "type": "string" },
+        "l10n": { "type": "string" },
+        "textRegex": { "type": "string" },
+        "checked": { "type": "boolean" },
+        "selected": { "type": "boolean" }
+      }
+    },
+    "assertion": {
+      "type": "object",
+      "required": ["path"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Dot path into the step result (e.g. status)."
+        },
+        "equals": {},
+        "notEquals": {},
+        "notEmpty": { "type": "boolean" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "contains": { "type": "string" },
+        "oneOf": {
+          "type": "array",
+          "description": "Passes when the value is one of these."
+        },
+        "matches": {
+          "type": "string",
+          "description": "Dart regular expression the value's text must match. An unparsable pattern fails the rule; fanny_lint reports it as invalid-regex first."
+        },
+        "message": { "type": "string" }
+      }
+    },
+    "when": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "description": "Run only on these platforms (AND with visible/notVisible). Values: ios, android, web, macos, windows, linux.",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": ["ios", "android", "web", "macos", "windows", "linux"]
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "enum": ["ios", "android", "web", "macos", "windows", "linux"]
+              }
+            }
+          ]
+        },
+        "visible": { "$ref": "#/$defs/finder" },
+        "notVisible": { "$ref": "#/$defs/finder" },
+        "skipGroup": { "type": "boolean" },
+        "timeoutSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "times": { "type": "integer", "minimum": 1 },
+        "whileVisible": { "$ref": "#/$defs/finder" },
+        "max": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

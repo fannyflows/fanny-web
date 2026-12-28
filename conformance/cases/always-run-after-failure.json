@@ -1,0 +1,45 @@
+{
+  "id": "always-run-after-failure",
+  "description": "alwaysRun still executes after a hard failure; others are skipped.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "boom",
+            "name": "Boom",
+            "action": "test.boom",
+            "params": {}
+          },
+          {
+            "id": "skipped",
+            "name": "Skipped",
+            "action": "test.shouldNotRun",
+            "params": {}
+          },
+          {
+            "id": "cleanup",
+            "name": "Cleanup",
+            "action": "test.cleanup",
+            "params": {},
+            "alwaysRun": true
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.boom": { "throws": "boom" },
+    "test.shouldNotRun": { "throws": "should not run" },
+    "test.cleanup": { "result": { "cleaned": true } }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["failed", "skipped", "success"],
+    "errorContains": "boom"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "id": "require-blocks",
+  "description": "A failing require records blocked and stops the run.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "seed",
+            "name": "Seed",
+            "action": "test.seed",
+            "params": {},
+            "extract": { "ready": "value" }
+          },
+          {
+            "id": "gate",
+            "name": "Gate",
+            "action": "test.shouldNotRun",
+            "params": {},
+            "require": [
+              {
+                "path": "$vars.ready",
+                "equals": true,
+                "message": "Not ready"
+              }
+            ]
+          },
+          {
+            "id": "after",
+            "name": "After",
+            "action": "test.shouldNotRun",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.seed": { "result": { "value": false } },
+    "test.shouldNotRun": { "throws": "should not run" }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["success", "blocked", "skipped"],
+    "errorContains": "Not ready"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "id": "extensions-unknown-namespace",
+  "description": "Unknown platform namespaces under extensions are ignored.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "extensions": {
+      "web": { "viewport": "desktop" },
+      "ios": { "bundleId": "com.example.app" }
+    },
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "extensions": {
+          "web": { "route": "/home" }
+        },
+        "steps": [
+          {
+            "id": "ok",
+            "name": "Ok",
+            "action": "test.ok",
+            "params": {},
+            "extensions": {
+              "web": { "selector": "#ok" },
+              "android": { "resourceId": "ok" }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.ok": { "result": { "status": "ok" } }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["success"],
+    "parsedExtensions": {
+      "flow": ["web"],
+      "step": ["web", "android"]
+    }
+  }
+}
