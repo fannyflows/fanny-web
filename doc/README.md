@@ -6,6 +6,7 @@ project notes that would clutter that page.
 ## Contents
 
 - [Loading flows](./loading-flows.md) — catalogs, expansion, tokens, assertions
+- [Running flows](./runner.md) — `createRunner`, registry, lifecycle, hooks
 - [Web mapping](./web-mapping.md) — `data-testid`, CSS selectors, Flutter-only finders
 - [Development](./development.md) — scripts, tooling, and local checks
 - [Feature flag](./feature-flag.md) — why Fanny must stay gated

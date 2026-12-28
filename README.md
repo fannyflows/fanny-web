@@ -46,6 +46,22 @@ const flow = expandFlow(
 against schema 1.0 with path-annotated errors, and applies format defaults.
 Details: [doc/loading-flows.md](./doc/loading-flows.md).
 
+## Running flows
+
+```ts
+import { createRunner, loadCatalog } from 'fanny-web';
+
+const { catalog } = loadCatalog(json);
+const runner = createRunner({ enabled: import.meta.env.DEV, catalog });
+runner.registerAction('app.ping', async () => ({ ok: true }));
+const result = await runner.runFlow('checkout');
+```
+
+The runner expands `ui.runFlow`, evaluates `require` / `when` / `expect`,
+honours `retry`, `continueOnFail`, `alwaysRun`, and records step outcomes for
+later reporting. Portable `ui.*` actions are not available until the DOM
+driver lands. Details: [doc/runner.md](./doc/runner.md).
+
 ## Web mapping (preview)
 
 Format 1.0 defines how portable finders and a few actions map to the DOM
@@ -58,7 +74,8 @@ See [doc/web-mapping.md](./doc/web-mapping.md).
 ## Safety
 
 **Enable Fanny only behind a development or feature flag.** End users must
-never see the runner, HUD, or any Fanny UI in production builds.
+never see the runner, HUD, or any Fanny UI in production builds. Pass
+`enabled: true` to `createRunner` / `createFannyWeb` only when that flag is on.
 
 ## Docs
 
