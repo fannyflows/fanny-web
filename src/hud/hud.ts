@@ -162,7 +162,8 @@ export function createHud(options: CreateHudOptions): FannyHud {
   let currentFlow: FannyFlow | undefined;
   let currentStepLabel = '';
   let liveCaptionText = '';
-  let dragOrigin: { left: number; top: number } | undefined;
+  /** After a drag, pin the host by its bottom edge so expand grows upward. */
+  let dragOrigin: { left: number; bottom: number } | undefined;
 
   const setNarration = (text: string | null): void => {
     const next = text?.trim() ? text : null;
@@ -352,6 +353,8 @@ export function createHud(options: CreateHudOptions): FannyHud {
       if (ui.details.hidden) ui.details.removeAttribute('aria-label');
     }
     placeHighlight();
+    applyHostChrome(host, !host.hidden, dragOrigin);
+    clampOpenPanels(host, shadow);
     syncPageInset();
     void narrow;
   };
@@ -574,22 +577,27 @@ export function createHud(options: CreateHudOptions): FannyHud {
       if (!view) return;
       const dx = event.clientX - startX;
       const dy = event.clientY - startY;
+      const box = visibleViewport(view);
       const width = host.getBoundingClientRect().width;
       const height = host.getBoundingClientRect().height;
-      const maxLeft = view.innerWidth - width - HudMetrics.edgeInset;
+      const maxLeft = box.offsetLeft + box.width - width - HudMetrics.edgeInset;
       const maxTop =
-        view.innerHeight -
+        box.offsetTop +
+        box.height -
         Math.min(height, HudMetrics.barHeight) -
         HudMetrics.edgeInset;
       const left = Math.min(
-        Math.max(HudMetrics.edgeInset, originLeft + dx),
-        Math.max(HudMetrics.edgeInset, maxLeft),
+        Math.max(box.offsetLeft + HudMetrics.edgeInset, originLeft + dx),
+        Math.max(box.offsetLeft + HudMetrics.edgeInset, maxLeft),
       );
       const top = Math.min(
-        Math.max(HudMetrics.edgeInset, originTop + dy),
-        Math.max(HudMetrics.edgeInset, maxTop),
+        Math.max(box.offsetTop + HudMetrics.edgeInset, originTop + dy),
+        Math.max(box.offsetTop + HudMetrics.edgeInset, maxTop),
       );
-      dragOrigin = { left, top };
+      dragOrigin = {
+        left,
+        bottom: view.innerHeight - (top + height),
+      };
       applyHostChrome(host, !host.hidden, dragOrigin);
     };
     const onUp = () => {
@@ -616,6 +624,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       else recorder.start();
       host.hidden = false;
       applyHostChrome(host, true, dragOrigin);
+      clampOpenPanels(host, shadow);
       render();
     });
   }
@@ -655,11 +664,14 @@ export function createHud(options: CreateHudOptions): FannyHud {
 
   const onViewport = () => {
     applyHostChrome(host, !host.hidden, dragOrigin);
+    clampOpenPanels(host, shadow);
     placeHighlight();
     syncPageInset();
   };
   doc.defaultView?.addEventListener('scroll', onViewport, true);
   doc.defaultView?.addEventListener('resize', onViewport);
+  doc.defaultView?.visualViewport?.addEventListener('resize', onViewport);
+  doc.defaultView?.visualViewport?.addEventListener('scroll', onViewport);
   const narrowMq =
     typeof doc.defaultView?.matchMedia === 'function'
       ? doc.defaultView.matchMedia(NARROW_QUERY)
@@ -800,6 +812,14 @@ export function createHud(options: CreateHudOptions): FannyHud {
       doc.removeEventListener('input', refreshRecorder, true);
       doc.defaultView?.removeEventListener('scroll', onViewport, true);
       doc.defaultView?.removeEventListener('resize', onViewport);
+      doc.defaultView?.visualViewport?.removeEventListener(
+        'resize',
+        onViewport,
+      );
+      doc.defaultView?.visualViewport?.removeEventListener(
+        'scroll',
+        onViewport,
+      );
       narrowMq?.removeEventListener?.('change', onViewport);
       narration.remove();
       host.remove();
@@ -1109,18 +1129,56 @@ function cardWidthPx(narrow: boolean, viewWidth: number): number {
   return available < max ? Math.max(available, 0) : max;
 }
 
+type VisibleViewport = {
+  width: number;
+  height: number;
+  offsetTop: number;
+  offsetLeft: number;
+  obscuredBottom: number;
+  obscuredRight: number;
+};
+
+/** Visible box, including Safari toolbars that shrink `visualViewport`. */
+function visibleViewport(view: Window | null | undefined): VisibleViewport {
+  const layoutW = view?.innerWidth ?? HudMetrics.cardWidthWide;
+  const layoutH = view?.innerHeight ?? 800;
+  const vv = view?.visualViewport;
+  if (!vv) {
+    return {
+      width: layoutW,
+      height: layoutH,
+      offsetTop: 0,
+      offsetLeft: 0,
+      obscuredBottom: 0,
+      obscuredRight: 0,
+    };
+  }
+  return {
+    width: vv.width,
+    height: vv.height,
+    offsetTop: vv.offsetTop,
+    offsetLeft: vv.offsetLeft,
+    obscuredBottom: Math.max(0, layoutH - vv.offsetTop - vv.height),
+    obscuredRight: Math.max(0, layoutW - vv.offsetLeft - vv.width),
+  };
+}
+
 function applyHostChrome(
   host: HTMLElement,
   visible: boolean,
-  origin: { left: number; top: number } | undefined,
+  origin: { left: number; bottom: number } | undefined,
 ): void {
   const view = host.ownerDocument.defaultView;
   const narrow =
     typeof view?.matchMedia === 'function'
       ? view.matchMedia(NARROW_QUERY).matches === true
       : false;
-  const viewWidth = view?.innerWidth ?? HudMetrics.cardWidthWide;
-  const width = cardWidthPx(narrow, viewWidth);
+  const box = visibleViewport(view);
+  const width = cardWidthPx(narrow, box.width);
+  const maxHeight = Math.max(
+    HudMetrics.barHeight,
+    box.height - HudMetrics.edgeInset * 2,
+  );
   host.style.setProperty('all', 'initial', 'important');
   host.style.setProperty('position', 'fixed', 'important');
   host.style.setProperty('z-index', '2147483646', 'important');
@@ -1132,28 +1190,53 @@ function applyHostChrome(
   host.style.setProperty('width', `${width}px`, 'important');
   host.style.setProperty(
     'max-width',
-    `calc(100vw - ${HudMetrics.edgeInset * 2}px)`,
+    `${Math.max(0, box.width - HudMetrics.edgeInset * 2)}px`,
+    'important',
+  );
+  // `dvh` tracks mobile browser chrome; the px cap follows visualViewport.
+  host.style.setProperty(
+    'max-height',
+    `min(${maxHeight}px, calc(100dvh - ${HudMetrics.edgeInset * 2}px))`,
     'important',
   );
   if (origin) {
-    host.style.setProperty('top', `${origin.top}px`, 'important');
+    host.style.setProperty('top', 'auto', 'important');
     host.style.setProperty('left', `${origin.left}px`, 'important');
     host.style.setProperty('right', 'auto', 'important');
-    host.style.setProperty('bottom', 'auto', 'important');
+    host.style.setProperty('bottom', `${origin.bottom}px`, 'important');
     return;
   }
   host.style.setProperty('top', 'auto', 'important');
   host.style.setProperty('left', 'auto', 'important');
   host.style.setProperty(
     'right',
-    `calc(${HudMetrics.edgeInset}px + env(safe-area-inset-right, 0px))`,
+    `calc(${HudMetrics.edgeInset + box.obscuredRight}px + env(safe-area-inset-right, 0px))`,
     'important',
   );
+  // Flutter Positioned.bottom: the bar stays put and the panel grows up.
+  // Add the visual-viewport gap so Safari’s bottom toolbar does not cover it.
   host.style.setProperty(
     'bottom',
-    `calc(${HudMetrics.edgeInset}px + env(safe-area-inset-bottom, 0px))`,
+    `calc(${HudMetrics.edgeInset + box.obscuredBottom}px + env(safe-area-inset-bottom, 0px))`,
     'important',
   );
+}
+
+/** Keep the open steps/tools panel inside the visible viewport and scroll it. */
+function clampOpenPanels(host: HTMLElement, shadow: ShadowRoot): void {
+  const view = host.ownerDocument.defaultView;
+  const box = visibleViewport(view);
+  const narrow =
+    typeof view?.matchMedia === 'function'
+      ? view.matchMedia(NARROW_QUERY).matches === true
+      : false;
+  const bar = shadow.querySelector('.bar') as HTMLElement | null;
+  const barHeight = bar?.getBoundingClientRect().height || HudMetrics.barHeight;
+  const reserved = barHeight + HudMetrics.edgeInset * 2 + 6;
+  const room = Math.max(0, box.height - reserved);
+  const cap = narrow ? 280 : 320;
+  const panelMax = Math.min(cap, room);
+  host.style.setProperty('--hud-panel-max', `${panelMax}px`);
 }
 
 function styleSheet(doc: Document): HTMLStyleElement {
@@ -1165,8 +1248,10 @@ function styleSheet(doc: Document): HTMLStyleElement {
       box-sizing: border-box;
       width: 100%;
       max-width: 100%;
+      max-height: inherit;
       display: flex;
       flex-direction: column;
+      justify-content: flex-end;
       gap: 6px;
       font: 12px/1.3 ui-sans-serif, system-ui, sans-serif;
       color: ${HudColors.overlayForeground};
@@ -1177,19 +1262,25 @@ function styleSheet(doc: Document): HTMLStyleElement {
       border: 1px solid ${HudColors.line};
       box-shadow: 0 2px 8px rgba(26, 26, 26, 0.16);
       overflow: hidden;
+      min-height: 0;
+      flex: 0 1 auto;
     }
     .steps-panel {
       background: ${HudColors.stepsSurface};
       color: ${HudColors.stepsInk};
-      max-height: min(42vh, 280px);
+      max-height: var(--hud-panel-max, 280px);
       overflow: auto;
       -webkit-overflow-scrolling: touch;
     }
     .tools-panel {
       background: ${OVERLAY_BG};
       padding: 8px 8px 10px;
+      max-height: var(--hud-panel-max, 280px);
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
     }
     .bar {
+      flex: 0 0 auto;
       box-sizing: border-box;
       display: flex;
       flex-direction: column;

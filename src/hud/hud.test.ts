@@ -361,6 +361,11 @@ describe('createHud', () => {
     expect(host.style.getPropertyValue('bottom')).toContain(
       'safe-area-inset-bottom',
     );
+    expect(host.style.getPropertyValue('max-height')).toContain('dvh');
+    const steps = shadowOf().querySelector(
+      '[data-hud-steps-panel]',
+    ) as HTMLElement;
+    expect(getComputedStyle(steps).maxHeight).not.toMatch(/vh/);
     expect(host.style.getPropertyValue('right')).toContain(String(8));
     expect(host.style.getPropertyValue('width')).toMatch(/px$/);
     expect(

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- HUD: keep the bar anchored at the bottom (safe-area inset) when the steps
+  or Tools panel opens; the panel grows upward, clamps to the visible
+  viewport, and scrolls internally
 - HUD: Flutter visual parity — overlay surface alpha (not widget opacity),
   near-black bar on light hosts, 280/380 bottom-right card, highlight `#2563EB`,
   bottom-docked 44px bar with Material icons, single-line name · step
