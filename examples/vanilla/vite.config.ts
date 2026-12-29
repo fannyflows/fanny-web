@@ -4,8 +4,13 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root,
+  base: mode === 'demo' ? './' : '/',
+  build: {
+    outDir: mode === 'demo' ? 'dist-demo' : 'dist',
+    emptyOutDir: true,
+  },
   resolve: {
     alias: {
       'fanny-web': resolve(root, '../../src/index.ts'),
@@ -21,4 +26,4 @@ export default defineConfig({
     port: 4173,
     strictPort: true,
   },
-});
+}));
