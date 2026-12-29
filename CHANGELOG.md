@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Reports: `toJsonReport`, `toJunitReport`, and `exportToPlaywright` for a
+  run result or a Format 1.0 flow
+- Docs: [doc/reports.md](./doc/reports.md)
 - Sync conformance cases and schema from the format repo: `continueOnFail`
   disables retry, `require` runs before `when` and is never retried,
   `alwaysRun` still evaluates `require`, and fractional `timeoutSeconds`
