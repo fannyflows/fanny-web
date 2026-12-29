@@ -1,0 +1,263 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { loadCatalog } from '../catalog.js';
+import { createRunner } from '../runner/runner.js';
+import { createHud } from './hud.js';
+
+afterEach(() => {
+  document.body.replaceChildren();
+  document.head
+    .querySelectorAll('style[data-test-host]')
+    .forEach((node) => node.remove());
+});
+
+function catalogOf(
+  steps: Array<Record<string, unknown>>,
+  name = 'Sample flow',
+) {
+  return loadCatalog({
+    flows: [{ id: 'main', name, steps }],
+  }).catalog;
+}
+
+function shadowOf(): ShadowRoot {
+  const host = document.querySelector('[data-fanny-hud]');
+  expect(host).toBeTruthy();
+  expect(host!.shadowRoot).toBeTruthy();
+  return host!.shadowRoot!;
+}
+
+describe('createHud', () => {
+  it('mounts nothing when the flag is off', () => {
+    const hud = createHud({ enabled: false });
+    expect(document.querySelector('[data-fanny-hud]')).toBeNull();
+    hud.destroy();
+  });
+
+  it('stays hidden until a flow runs', async () => {
+    const hud = createHud({ enabled: true });
+    const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+    expect(host).toBeTruthy();
+    expect(host.hidden).toBe(true);
+
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.ok', () => ({ status: 'ok' }));
+    const catalog = catalogOf([{ id: 'ok', name: 'Ok', action: 'test.ok' }]);
+
+    const pending = hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+    expect(host.hidden).toBe(false);
+    const result = await pending;
+    expect(result.status).toBe('pass');
+    hud.destroy();
+  });
+
+  it('shows the flow name, current action, status, and step results', async () => {
+    document.body.innerHTML = `<button data-testid="go">Go</button>`;
+    const hud = createHud({ enabled: true });
+    const runner = createRunner({
+      enabled: true,
+      dom: true,
+      hooks: hud.hooks,
+    });
+    const catalog = catalogOf(
+      [
+        {
+          id: 'tap',
+          name: 'Tap go',
+          action: 'ui.tap',
+          params: { identifier: 'go' },
+        },
+      ],
+      'Open notes',
+    );
+
+    hud.pause();
+    const pending = hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+
+    await expect.poll(() => shadowOf().textContent).toContain('Open notes');
+    const root = shadowOf();
+    expect(root.textContent).toContain('ui.tap');
+    expect(root.querySelector('[data-hud-status]')?.textContent).toMatch(
+      /paused|running/i,
+    );
+
+    hud.step();
+    const result = await pending;
+    expect(result.status).toBe('pass');
+    expect(shadowOf().textContent).toContain('success');
+    hud.destroy();
+  });
+
+  it('keeps password values masked in the HUD', async () => {
+    document.body.innerHTML = `<input data-testid="password" type="password" />`;
+    const hud = createHud({ enabled: true });
+    const runner = createRunner({
+      enabled: true,
+      dom: true,
+      hooks: hud.hooks,
+    });
+    const catalog = catalogOf([
+      {
+        id: 'password',
+        name: 'Password',
+        action: 'ui.enterText',
+        params: { identifier: 'password', text: 'secret-pass' },
+      },
+    ]);
+
+    const result = await hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+    expect(result.status).toBe('pass');
+    const text = shadowOf().textContent ?? '';
+    expect(text).toContain('***');
+    expect(text).not.toContain('secret-pass');
+    hud.destroy();
+  });
+
+  it('highlights the current target and clears it after the step', async () => {
+    document.body.innerHTML = `<button data-testid="go">Go</button>`;
+    const hud = createHud({ enabled: true });
+    const runner = createRunner({
+      enabled: true,
+      dom: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.hold', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return { status: 'ok' };
+    });
+    const catalog = catalogOf([
+      {
+        id: 'tap',
+        name: 'Tap go',
+        action: 'ui.tap',
+        params: { identifier: 'go' },
+      },
+    ]);
+
+    hud.pause();
+    const pending = hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+    await expect
+      .poll(() => shadowOf().querySelector('[data-hud-highlight]'))
+      .toBeTruthy();
+    hud.resume();
+    await pending;
+    const highlight = shadowOf().querySelector(
+      '[data-hud-highlight]',
+    ) as HTMLElement;
+    expect(highlight.hidden).toBe(true);
+    hud.destroy();
+  });
+
+  it('pauses, steps once, and stops through the runner signal', async () => {
+    const hud = createHud({ enabled: true });
+    const seen: string[] = [];
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.mark', (params) => {
+      seen.push(String(params.id));
+      return { status: 'ok' };
+    });
+    const catalog = catalogOf([
+      { id: 'one', name: 'One', action: 'test.mark', params: { id: 'one' } },
+      { id: 'two', name: 'Two', action: 'test.mark', params: { id: 'two' } },
+      {
+        id: 'three',
+        name: 'Three',
+        action: 'test.mark',
+        params: { id: 'three' },
+      },
+    ]);
+
+    hud.pause();
+    const pending = hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+
+    await expect.poll(() => seen).toEqual([]);
+    hud.step();
+    await expect.poll(() => seen).toEqual(['one']);
+    hud.stop();
+    const result = await pending;
+    expect(result.status).toBe('cancelled');
+    expect(seen).toEqual(['one']);
+    hud.destroy();
+  });
+
+  it('exposes keyboard-focusable pause, step, and stop controls', async () => {
+    const hud = createHud({ enabled: true });
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.ok', () => ({ status: 'ok' }));
+    const catalog = catalogOf([{ id: 'ok', name: 'Ok', action: 'test.ok' }]);
+
+    hud.pause();
+    const pending = hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+    await expect.poll(() => shadowOf().querySelector('button')).toBeTruthy();
+
+    const root = shadowOf();
+    const pause = root.querySelector('[data-hud-pause]') as HTMLButtonElement;
+    const step = root.querySelector('[data-hud-step]') as HTMLButtonElement;
+    const stop = root.querySelector('[data-hud-stop]') as HTMLButtonElement;
+    expect(pause.tabIndex).toBeGreaterThanOrEqual(0);
+    expect(step.tabIndex).toBeGreaterThanOrEqual(0);
+    expect(stop.tabIndex).toBeGreaterThanOrEqual(0);
+    expect(pause.textContent).toMatch(/pause|resume/i);
+    expect(step.textContent).toMatch(/step/i);
+    expect(stop.textContent).toMatch(/stop/i);
+
+    pause.focus();
+    expect(pause.matches(':focus') || root.activeElement === pause).toBe(true);
+    hud.resume();
+    await pending;
+    hud.destroy();
+  });
+
+  it('does not leak styles to or from the host page', async () => {
+    const pageStyle = document.createElement('style');
+    pageStyle.dataset.testHost = '1';
+    pageStyle.textContent =
+      'button { color: rgb(255, 0, 0); } [data-fanny-hud] { display: none; }';
+    document.head.append(pageStyle);
+
+    const hud = createHud({ enabled: true });
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.ok', () => ({ status: 'ok' }));
+    const catalog = catalogOf([{ id: 'ok', name: 'Ok', action: 'test.ok' }]);
+    hud.pause();
+    const pending = hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+    await expect.poll(() => shadowOf().querySelector('button')).toBeTruthy();
+
+    expect(
+      document.head.querySelector('style:not([data-test-host])'),
+    ).toBeNull();
+    expect(shadowOf().querySelector('style')?.textContent).toContain('.panel');
+    const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+    expect(host.style.getPropertyValue('display')).toBe('block');
+
+    hud.resume();
+    await pending;
+    hud.destroy();
+    expect(document.querySelector('[data-fanny-hud]')).toBeNull();
+  });
+});

@@ -1,9 +1,10 @@
 # Loading and validating flows
 
-`fanny-web` implements the portable core of
-[Fanny Flow Format 1.0](https://fannyflows.dev/spec/): catalog loading,
-`ui.runFlow` expansion, `$` token interpolation, and `require` / `expect`
-assertions. The step runner and DOM driver land in later releases.
+`fanny-web` loads and validates
+[Fanny Flow Format 1.0](https://fannyflows.dev/spec/) catalogs, expands
+`ui.runFlow`, interpolates `$` tokens, and evaluates `require` / `expect`
+assertions. The step runner and DOM driver then execute those flows on the
+page. See [Running flows](./runner.md) and [DOM driver](./dom.md).
 
 ## Load a catalog
 
@@ -32,7 +33,7 @@ try {
 4. Applies format defaults (`params: {}`, `layer: "mw"`, …)
 
 `$schema` is ignored at runtime. Unknown `extensions` namespaces are kept on
-the object and ignored by this package until a web namespace is implemented.
+the object. The DOM driver reads `extensions.web.selector` when present.
 
 Use `validateCatalog(source)` when you only want the issue list (no throw).
 
@@ -93,5 +94,8 @@ presence (trims strings; empty lists/maps fail; numbers and booleans pass).
 
 - Spec: https://fannyflows.dev/spec/
 - Schema: https://fannyflows.dev/schema/1.0.json
+- [Running flows](./runner.md) — `createRunner` and step lifecycle
+- [DOM driver](./dom.md) — portable `ui.*` actions on the page
+- [Example app](./example.md) — sample UI and browser flows
 - [Web mapping](./web-mapping.md) — DOM attribute and action defaults
 - [Feature flag](./feature-flag.md) — keep Fanny gated in production
