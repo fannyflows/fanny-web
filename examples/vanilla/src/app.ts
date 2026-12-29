@@ -1164,6 +1164,9 @@ function bind(): void {
   });
   bindLab('hostCatalogSwitch', (on) => {
     state.labHostCatalog = on;
+    void import('./catalog.js').then(({ refreshHostCatalog }) =>
+      refreshHostCatalog().then(() => notify()),
+    );
   });
   $('signOutButton')?.addEventListener('click', () => resetBoard());
 

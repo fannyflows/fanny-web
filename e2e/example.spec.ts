@@ -135,6 +135,36 @@ test('Pause, Step, and Stop finish the run on a phone viewport', async ({
   await expect(hud).toBeHidden();
 });
 
+test('runs the Field desk guided tour with page screenshots', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'chromium' &&
+      testInfo.project.name !== 'webkit-iphone',
+    'Guided tour coverage runs on Chromium and WebKit iPhone',
+  );
+
+  await page.goto('/?fanny=1');
+  await expect(page.getByTestId('emailField')).toBeVisible();
+  await page.waitForFunction(() => Boolean(window.fannyExample));
+  await page.evaluate(() => window.fannyExample!.setPace('fast'));
+
+  const report = await page.evaluate(async () => {
+    return window.fannyExample!.runFlow('guided_tour');
+  });
+
+  expect(report.results).toHaveLength(1);
+  expect(report.results[0]!.status).toBe('pass');
+  const shots = report.results[0]!.steps.filter(
+    (step) => step.action === 'ui.screenshot',
+  );
+  expect(shots.length).toBeGreaterThan(0);
+  for (const shot of shots) {
+    expect(shot.outcome).toBe('success');
+    expect(Number(shot.result.bytes)).toBeGreaterThan(0);
+  }
+});
+
 test('runs the Field desk smoke flow', async ({ page }, testInfo) => {
   test.skip(
     testInfo.project.name !== 'chromium' &&

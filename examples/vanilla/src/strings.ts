@@ -118,7 +118,7 @@ const EN: Record<string, string> = {
     'Job detail and sync throw until you clear the switch.',
   'settings.hostCatalog': 'Host catalog',
   'settings.hostCatalogHint':
-    'Injects host-owned flows (Host badge) beside the bundled catalog.',
+    'Loads the published Field desk catalog. Uses the vendored copy when offline.',
   'common.signedInAs': 'Signed in as',
 };
 
@@ -240,7 +240,7 @@ const ES: Record<string, string> = {
     'El detalle y el sync fallan hasta que apagues el interruptor.',
   'settings.hostCatalog': 'Catálogo del host',
   'settings.hostCatalogHint':
-    'Inyecta flujos del host (badge Host) junto al catálogo embebido.',
+    'Carga el catálogo publicado de Field desk. Si no hay red, usa la copia incluida.',
   'common.signedInAs': 'Sesión de',
 };
 

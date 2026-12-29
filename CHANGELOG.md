@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Example: Field desk flows are pinned to demo-flows `v1.0.0`
+  (`examples/vanilla/demo_flows.lock`). `npm run sync:field-desk-flows -- --check`
+  fails CI on drift. The Host catalog switch loads the published index and
+  falls back to the vendored copy. `ui.screenshot` captures the page.
 - HUD: runner page matches Flutter `FlowRunnerPage` — Fanny light/dark
   palette, 360px master–detail from 700px, category counts, layer and
   status filters, grouped rows, and the Run All dock. Field desk Break
