@@ -68,9 +68,11 @@ describe('createFlowRunnerPage', () => {
     expect(root.querySelector('[data-runner-record]')?.textContent).toContain(
       'Record',
     );
-    expect(root.querySelector('[data-runner-run-all]')?.textContent).toBe(
+    expect(root.querySelector('[data-runner-run-all]')?.textContent).toContain(
       'Run All (1)',
     );
+    expect(root.textContent).toContain('Select a flow · 2 available');
+    expect(root.textContent).toContain('1 of 2 selected · 1 Manual');
     expect(root.querySelector('[data-flow="smoke"]')).toBeTruthy();
     expect(root.querySelector('[data-flow="sign_in"]')).toBeNull();
     (root.querySelector('[data-runner-run-all]') as HTMLButtonElement).click();

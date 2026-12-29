@@ -711,7 +711,7 @@ function shellView(): string {
                   wide ? t('action.breakApp') : t('action.breakAppShort'),
                   {
                     testid: 'breakTheAppButton',
-                    variant: 'secondary',
+                    variant: 'ghost',
                     iconName: 'warning',
                     compact: true,
                   },

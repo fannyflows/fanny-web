@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- HUD: runner page matches Flutter `FlowRunnerPage` — Fanny light/dark
+  palette, 360px master–detail from 700px, category counts, layer and
+  status filters, grouped rows, and the Run All dock. Field desk Break
+  is the amber text button from the Flutter app bar
 - Example: Field desk matches the Flutter example theme, navigation, and
   screens — amber accent, radius 8, Roboto, Material icons, 57px app bar,
   24px job and site titles, job header that stays on screen, login clearance
