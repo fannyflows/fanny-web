@@ -11,6 +11,80 @@ afterEach(() => {
 });
 
 describe('DOM finders', () => {
+  it('finds a control by extensions.web.role and accessible name', async () => {
+    document.body.innerHTML = `
+      <button type="button">Cancel</button>
+      <button type="button">Save</button>
+      <a href="#save">Save</a>
+    `;
+    let clicked = '';
+    document.querySelectorAll('button')[1]!.addEventListener('click', () => {
+      clicked = 'save';
+    });
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'tap',
+              name: 'Tap',
+              action: 'ui.tap',
+              params: { label: 'Save' },
+              extensions: { web: { role: 'button' } },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(clicked).toBe('save');
+  });
+
+  it('lets extensions.web.selector win over role', async () => {
+    document.body.innerHTML = `
+      <button type="button" id="css">Wrong</button>
+      <button type="button">Save</button>
+    `;
+    let clicked = '';
+    document.getElementById('css')!.addEventListener('click', () => {
+      clicked = 'css';
+    });
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'tap',
+              name: 'Tap',
+              action: 'ui.tap',
+              params: { label: 'Save' },
+              extensions: { web: { selector: '#css', role: 'button' } },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(clicked).toBe('css');
+  });
+
+  it('does not match a role locator with a different accessible name', () => {
+    document.body.innerHTML = `<button type="button">Save</button>`;
+    const found = findElements(
+      { label: 'Cancel' },
+      { root: document, role: 'button' },
+    );
+    expect(found.matches).toEqual([]);
+  });
+
   it('prefers extensions.web.selector over text', async () => {
     document.body.innerHTML = `
       <button id="css">Wrong</button>

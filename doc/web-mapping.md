@@ -7,6 +7,7 @@ driver implements this mapping; see [dom.md](./dom.md).
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `identifier`              | Matches `data-testid` by default (`DEFAULT_TEST_ID_ATTRIBUTE`). Override with `WebFinderConfig.testIdAttribute`. |
 | `extensions.web.selector` | CSS selector. When present on a step, it takes priority over other finders on web.                               |
+| `extensions.web.role`     | ARIA role. Combined with `label` as the accessible name. A selector still wins when both are set.                |
 | `ui.hideKeyboard`         | Blur the currently active element.                                                                               |
 | `ui.back`                 | `history.back()`.                                                                                                |
 | Flutter-only finders      | `key`, `type`, `icon`, `withinKey`, `withinType`, `scopeType` → status `"unsupported"`.                          |

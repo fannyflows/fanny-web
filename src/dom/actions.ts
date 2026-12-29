@@ -1,6 +1,11 @@
 import type { ActionContext, ActionHandler } from '../runner/types.js';
 import type { DomDriverOptions } from './types.js';
-import { describeFinder, findElements, webSelectorOf } from './find.js';
+import {
+  describeFinder,
+  findElements,
+  webRoleOf,
+  webSelectorOf,
+} from './find.js';
 import { UnsupportedOnWebError, assertPortableFinder } from './unsupported.js';
 import {
   PASSWORD_MASK,
@@ -28,6 +33,7 @@ function finderCtx(env: ActionEnv, ctx: ActionContext, selector?: string) {
     testIdAttribute: env.testIdAttribute,
     resolveL10n: env.resolveL10n,
     selector,
+    role: selector ? undefined : webRoleOf(ctx.step),
     pollInterval: env.pollInterval,
     defaultTimeout: env.defaultTimeout,
     signal: ctx.signal,
