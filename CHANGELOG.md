@@ -8,6 +8,11 @@ All notable changes to this project will be documented in this file.
   with Fanny and the HUD on, relative asset paths for `/demo/web/`, and a
   short page intro
 - Docs: [doc/example.md](./doc/example.md)
+- Sync conformance cases and schema from the format repo: `continueOnFail`
+  disables retry, `require` runs before `when` and is never retried,
+  `alwaysRun` still evaluates `require`, and fractional `timeoutSeconds`
+  values are accepted. DOM swipe scrolls a container whose scrollability is
+  set with the `overflow` shorthand
 - HUD: `createHud` overlay in a Shadow DOM root with flow name, step status,
   result list, target highlight, and pause / step / stop
 - Docs: [doc/hud.md](./doc/hud.md)

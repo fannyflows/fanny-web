@@ -122,7 +122,7 @@ function scrollParent(el: Element | null): Element | Window {
       typeof getComputedStyle === 'function'
         ? getComputedStyle(node)
         : undefined;
-    const overflow = `${style?.overflowY ?? ''} ${style?.overflowX ?? ''}`;
+    const overflow = `${style?.overflow ?? ''} ${style?.overflowY ?? ''} ${style?.overflowX ?? ''}`;
     if (/(auto|scroll|overlay)/.test(overflow)) return node;
     node = node.parentElement;
   }

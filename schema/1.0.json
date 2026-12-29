@@ -134,7 +134,10 @@
             "visible": { "type": "boolean" },
             "ignoreCase": { "type": "boolean" },
             "exactText": { "type": "boolean" },
-            "timeoutSeconds": { "type": "number" },
+            "timeoutSeconds": {
+              "type": "number",
+              "description": "How long to wait for a match, in seconds. Fractional values are allowed (e.g. 0.2)."
+            },
             "unique": { "type": "boolean" },
             "force": {
               "type": "boolean",
@@ -292,7 +295,7 @@
         "timeoutSeconds": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "How long this step's handler may take before the step is failed. Overrides UiFlowConfig.stepTimeout, which is unset by default. ui.confirm and ui.ask wait for a person and have no deadline."
+          "description": "How long this step's handler may take before the step is failed, in seconds (fractional values allowed, e.g. 0.2). Overrides UiFlowConfig.stepTimeout, which is unset by default. ui.confirm and ui.ask wait for a person and have no deadline."
         },
         "group": { "type": "string" },
         "when": { "$ref": "#/$defs/when" },
@@ -379,7 +382,11 @@
         "visible": { "$ref": "#/$defs/finder" },
         "notVisible": { "$ref": "#/$defs/finder" },
         "skipGroup": { "type": "boolean" },
-        "timeoutSeconds": { "type": "integer", "minimum": 0 }
+        "timeoutSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Wait budget for the when finder in seconds. Fractional values are allowed (e.g. 0.2). Default 0 checks the current frame only."
+        }
       }
     },
     "repeat": {
