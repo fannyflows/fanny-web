@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Example: the Field desk shell fills the window on iOS Safari, so the bottom
+  bar stays on the bottom edge and extends behind the floating toolbar
 - Example: the Starting demo… pill hides as soon as the HUD mounts (and on
   stop, finish, error, or navigation), matching Flutter `DemoLaunchFeedback`
 - Playwright: `fanny-web/playwright` runs Format 1.0 flows on a Playwright
