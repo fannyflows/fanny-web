@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Example: the Dashboard nav icon uses the Material Symbols outlined
+  `insights` path, so it shows in the bottom bar and the rail
 - Example: the Field desk shell fills the window on iOS Safari, so the bottom
   bar stays on the bottom edge and extends behind the floating toolbar
 - Example: the Starting demo… pill hides as soon as the HUD mounts (and on
