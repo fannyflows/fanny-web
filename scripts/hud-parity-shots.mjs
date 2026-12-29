@@ -191,11 +191,39 @@ async function captureWeb(browser, viewport, prefix, useWebkitDevice) {
 
   await page.getByRole('button', { name: 'Follow' }).click();
   await page.waitForTimeout(200);
-  await page.getByRole('button', { name: 'Resume' }).click();
-  await page.waitForTimeout(900);
+  // Still paused on the first step: highlight must cover the email input,
+  // not the whole login form (that belongs to a later waitFor step).
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector('[data-fanny-hud]');
+      const root = host && host.shadowRoot;
+      if (!root) return false;
+      const box = root.querySelector('[data-hud-highlight]');
+      const email = document.querySelector('[data-testid="email"]');
+      if (!box || box.hasAttribute('hidden') || !email) return false;
+      const text = root.textContent || '';
+      if (!/Email/i.test(text)) return false;
+      const br = box.getBoundingClientRect();
+      const er = email.getBoundingClientRect();
+      const form = document.querySelector('[data-testid="login-form"]');
+      const fr = form ? form.getBoundingClientRect() : null;
+      // Ring should track the input, not stretch to the form bounds.
+      if (fr && br.height > fr.height * 0.7) return false;
+      return (
+        br.width > 0 &&
+        br.height > 0 &&
+        Math.abs(br.left + br.width / 2 - (er.left + er.width / 2)) < 24 &&
+        Math.abs(br.top + br.height / 2 - (er.top + er.height / 2)) < 24
+      );
+    },
+    null,
+    { timeout: 20_000 },
+  );
+  await page.waitForTimeout(120);
   const runningPath = path.join(outDir, `${prefix}-web-running.png`);
   await page.screenshot({ path: runningPath, fullPage: false });
 
+  await page.getByRole('button', { name: 'Resume' }).click();
   await pending;
   await page.waitForTimeout(250);
   const finishedPath = path.join(outDir, `${prefix}-web-finished.png`);

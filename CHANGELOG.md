@@ -4,7 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-- HUD: Flutter visual parity — overlay opacity 0.62, highlight `#2563EB`,
+- HUD: Flutter visual parity — overlay surface alpha (not widget opacity),
+  near-black bar on light hosts, 280/380 bottom-right card, highlight `#2563EB`,
   bottom-docked 44px bar with Material icons, single-line name · step
   counter, steps panel with pending/running/done rows, Tools with Follow /
   Fast / Demo, Follow live caption, Demo narration and tap cue; Finished

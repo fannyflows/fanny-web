@@ -39,6 +39,7 @@ export default tseslint.config(
         AbortSignal: 'readonly',
         // Browser globals referenced inside Playwright page.evaluate callbacks.
         window: 'readonly',
+        document: 'readonly',
       },
     },
   },

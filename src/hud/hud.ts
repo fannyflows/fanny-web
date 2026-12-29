@@ -31,19 +31,25 @@ import {
   setIcon,
 } from './icons.js';
 import { createHudRecorder, type HudRecorder } from './recorder.js';
-import { HudColors, HudMetrics, HUD_OPACITY } from './theme.js';
+import {
+  HudColors,
+  HudMetrics,
+  HUD_SURFACE_ALPHA,
+} from './theme.js';
 
 const HOST_ATTR = 'data-fanny-hud';
 const NARRATION_ATTR = 'data-fanny-narration';
-const NARROW_QUERY = '(max-width: 480px)';
+/** Approx. Flutter `shortestSide < 600` for portrait phones. */
+const NARROW_QUERY = '(max-width: 599px)';
 /** Reserve space under the page so a bottom-docked HUD does not cover content. */
 const PAGE_INSET_PROP = 'padding-bottom';
+/** Flutter: decoration color = overlaySurface @ surface alpha (not Opacity). */
 const OVERLAY_BG = (() => {
   const hex = HudColors.overlaySurface.replace('#', '');
   const r = Number.parseInt(hex.slice(0, 2), 16);
   const g = Number.parseInt(hex.slice(2, 4), 16);
   const b = Number.parseInt(hex.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${HUD_OPACITY})`;
+  return `rgba(${r}, ${g}, ${b}, ${HUD_SURFACE_ALPHA})`;
 })();
 
 export type CreateHudOptions = {
@@ -138,7 +144,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
   narration.setAttribute('role', 'status');
   narration.setAttribute('aria-live', 'polite');
   narration.hidden = true;
-  applyNarrationChrome(narration);
+  applyNarrationChrome(narration, false);
   doc.body.append(narration);
 
   const ui = bindUi(shadow);
@@ -163,13 +169,17 @@ export function createHud(options: CreateHudOptions): FannyHud {
   let dragOrigin: { left: number; top: number } | undefined;
 
   const setNarration = (text: string | null): void => {
-    if (!text) {
+    const next = text?.trim() ? text : null;
+    if (!next) {
       narration.hidden = true;
       narration.textContent = '';
+      // `all: initial` defeats the [hidden] UA rule — force display:none.
+      applyNarrationChrome(narration, false);
       return;
     }
     narration.hidden = false;
-    narration.textContent = text;
+    narration.textContent = next;
+    applyNarrationChrome(narration, true);
   };
 
   const statusLabel = (): string => {
@@ -806,12 +816,14 @@ export function createHud(options: CreateHudOptions): FannyHud {
       box.hidden = true;
       return;
     }
+    // Flutter `UiFlowHighlightOverlay` inflates the target rect by 4px.
+    const pad = HudMetrics.highlightPad;
     const rect = highlightTarget.getBoundingClientRect();
     box.hidden = false;
-    box.style.top = `${rect.top}px`;
-    box.style.left = `${rect.left}px`;
-    box.style.width = `${Math.max(rect.width, 8)}px`;
-    box.style.height = `${Math.max(rect.height, 8)}px`;
+    box.style.top = `${rect.top - pad}px`;
+    box.style.left = `${rect.left - pad}px`;
+    box.style.width = `${Math.max(rect.width + pad * 2, 8)}px`;
+    box.style.height = `${Math.max(rect.height + pad * 2, 8)}px`;
   }
 
   render();
@@ -840,7 +852,7 @@ function disabledHud(): FannyHud {
   };
 }
 
-function applyNarrationChrome(el: HTMLElement): void {
+function applyNarrationChrome(el: HTMLElement, visible: boolean): void {
   el.style.setProperty('all', 'initial', 'important');
   el.style.setProperty('position', 'fixed', 'important');
   el.style.setProperty('z-index', '2147483645', 'important');
@@ -848,7 +860,7 @@ function applyNarrationChrome(el: HTMLElement): void {
   el.style.setProperty('transform', 'translateX(-50%)', 'important');
   el.style.setProperty(
     'bottom',
-    'max(16px, env(safe-area-inset-bottom, 0px))',
+    `calc(${HudMetrics.edgeInset}px + env(safe-area-inset-bottom, 0px))`,
     'important',
   );
   el.style.setProperty(
@@ -856,13 +868,11 @@ function applyNarrationChrome(el: HTMLElement): void {
     'min(420px, calc(100vw - 32px))',
     'important',
   );
-  el.style.setProperty('padding', '12px 18px', 'important');
   el.style.setProperty(
     'border-radius',
     `${HudMetrics.radiusCompact}px`,
     'important',
   );
-  el.style.setProperty('background', 'rgba(26, 26, 26, 0.78)', 'important');
   el.style.setProperty('color', '#FFFFFF', 'important');
   el.style.setProperty(
     'font',
@@ -872,6 +882,18 @@ function applyNarrationChrome(el: HTMLElement): void {
   el.style.setProperty('text-align', 'center', 'important');
   el.style.setProperty('pointer-events', 'none', 'important');
   el.style.setProperty('box-sizing', 'border-box', 'important');
+  // `all: initial !important` overrides the [hidden] UA `display: none`,
+  // so empty narration must set display explicitly or the padded dark
+  // pill stays visible at the bottom centre.
+  if (!visible) {
+    el.style.setProperty('display', 'none', 'important');
+    el.style.setProperty('padding', '0', 'important');
+    el.style.setProperty('background', 'transparent', 'important');
+    return;
+  }
+  el.style.setProperty('display', 'block', 'important');
+  el.style.setProperty('padding', '12px 18px', 'important');
+  el.style.setProperty('background', 'rgba(26, 26, 26, 0.78)', 'important');
 }
 
 function isNarrow(doc: Document): boolean {
@@ -1085,6 +1107,12 @@ function displayDetail(step: StepRunResult): string {
   return step.stepName;
 }
 
+function cardWidthPx(narrow: boolean, viewWidth: number): number {
+  const max = narrow ? HudMetrics.cardWidthCompact : HudMetrics.cardWidthWide;
+  const available = viewWidth - HudMetrics.edgeInset * 2;
+  return available < max ? Math.max(available, 0) : max;
+}
+
 function applyHostChrome(
   host: HTMLElement,
   visible: boolean,
@@ -1095,41 +1123,35 @@ function applyHostChrome(
     typeof view?.matchMedia === 'function'
       ? view.matchMedia(NARROW_QUERY).matches === true
       : false;
+  const viewWidth = view?.innerWidth ?? HudMetrics.cardWidthWide;
+  const width = cardWidthPx(narrow, viewWidth);
   host.style.setProperty('all', 'initial', 'important');
   host.style.setProperty('position', 'fixed', 'important');
   host.style.setProperty('z-index', '2147483646', 'important');
   host.style.setProperty('display', visible ? 'block' : 'none', 'important');
   host.style.setProperty('pointer-events', 'auto', 'important');
-  // Flutter docks the chip at the bottom (above the safe area) on every
-  // width; narrow screens reserve page padding-bottom instead of flipping
-  // to a top dock.
+  host.style.setProperty('box-sizing', 'border-box', 'important');
+  // Flutter: fixed card width (280 compact / 380 wide), bottom-right with
+  // `_edgeInset` 8 (+ safe area). Never stretch full bleed on phone.
+  host.style.setProperty('width', `${width}px`, 'important');
+  host.style.setProperty('max-width', `calc(100vw - ${HudMetrics.edgeInset * 2}px)`, 'important');
   if (origin) {
     host.style.setProperty('top', `${origin.top}px`, 'important');
     host.style.setProperty('left', `${origin.left}px`, 'important');
     host.style.setProperty('right', 'auto', 'important');
     host.style.setProperty('bottom', 'auto', 'important');
-    host.style.setProperty(
-      'width',
-      narrow
-        ? `min(${HudMetrics.cardWidthCompact}px, calc(100vw - ${HudMetrics.edgeInset * 2}px))`
-        : `${HudMetrics.cardWidthWide}px`,
-      'important',
-    );
     return;
   }
   host.style.setProperty('top', 'auto', 'important');
-  if (narrow) {
-    host.style.setProperty('left', '8px', 'important');
-    host.style.setProperty('right', '8px', 'important');
-    host.style.setProperty('width', 'auto', 'important');
-  } else {
-    host.style.setProperty('left', 'auto', 'important');
-    host.style.setProperty('right', '16px', 'important');
-    host.style.setProperty('width', 'auto', 'important');
-  }
+  host.style.setProperty('left', 'auto', 'important');
+  host.style.setProperty(
+    'right',
+    `calc(${HudMetrics.edgeInset}px + env(safe-area-inset-right, 0px))`,
+    'important',
+  );
   host.style.setProperty(
     'bottom',
-    'max(16px, env(safe-area-inset-bottom, 0px))',
+    `calc(${HudMetrics.edgeInset}px + env(safe-area-inset-bottom, 0px))`,
     'important',
   );
 }
@@ -1141,16 +1163,13 @@ function styleSheet(doc: Document): HTMLStyleElement {
     [hidden] { display: none !important; }
     .shell {
       box-sizing: border-box;
-      width: ${HudMetrics.cardWidthWide}px;
+      width: 100%;
       max-width: 100%;
       display: flex;
       flex-direction: column;
       gap: 6px;
       font: 12px/1.3 ui-sans-serif, system-ui, sans-serif;
       color: ${HudColors.overlayForeground};
-    }
-    @media (max-width: 480px) {
-      .shell { width: 100%; }
     }
     .steps-panel, .tools-panel {
       box-sizing: border-box;
@@ -1404,15 +1423,19 @@ function styleSheet(doc: Document): HTMLStyleElement {
     .highlight {
       position: fixed;
       pointer-events: none;
-      border: 2px solid ${HudColors.highlight};
-      border-radius: 4px;
       box-sizing: border-box;
+      border: 2px solid ${HudColors.highlight};
+      border-radius: ${HudMetrics.radiusCompact}px;
+      background: rgba(37, 99, 235, 0.08);
+      box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92);
       opacity: 1;
       transition: opacity 0.14s linear;
     }
     .highlight.fade { opacity: 0; }
     .highlight.tap-cue {
-      box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.35);
+      box-shadow:
+        0 0 0 2.5px rgba(255, 255, 255, 0.92),
+        0 0 0 10px rgba(37, 99, 235, 0.35);
     }
   `;
   return style;

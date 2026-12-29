@@ -361,6 +361,13 @@ describe('createHud', () => {
     expect(host.style.getPropertyValue('bottom')).toContain(
       'safe-area-inset-bottom',
     );
+    expect(host.style.getPropertyValue('right')).toContain(
+      String(8),
+    );
+    expect(host.style.getPropertyValue('width')).toMatch(/px$/);
+    expect(Number.parseFloat(host.style.getPropertyValue('width'))).toBeLessThanOrEqual(
+      280,
+    );
     expect(document.documentElement.style.paddingBottom).toMatch(/px$/);
     expect(shadowOf().querySelector('[data-hud-flow]')?.textContent).toBe(
       'Finished',
@@ -557,11 +564,26 @@ describe('createHud', () => {
     await expect
       .poll(() => document.querySelector('[data-fanny-narration]')?.textContent)
       .toContain('Press Go');
+    const narration = document.querySelector(
+      '[data-fanny-narration]',
+    ) as HTMLElement;
+    expect(narration.style.getPropertyValue('display')).not.toBe('none');
     hud.resume();
     await pending;
-    expect(
-      document.querySelector('[data-fanny-narration]')?.textContent ?? '',
-    ).toBe('');
+    expect(narration.textContent ?? '').toBe('');
+    expect(narration.style.getPropertyValue('display')).toBe('none');
+    hud.destroy();
+  });
+
+  it('keeps empty narration display:none despite all:initial chrome', () => {
+    const hud = createHud({ enabled: true, recorder: true });
+    const narration = document.querySelector(
+      '[data-fanny-narration]',
+    ) as HTMLElement;
+    expect(narration.hidden).toBe(true);
+    expect(narration.textContent).toBe('');
+    expect(narration.style.getPropertyValue('display')).toBe('none');
+    expect(narration.getBoundingClientRect().height).toBe(0);
     hud.destroy();
   });
 

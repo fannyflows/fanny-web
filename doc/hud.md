@@ -29,7 +29,8 @@ the work with a fresh signal.
 
 ## Flutter look
 
-The chrome mirrors Flutter `UiFlowHud`: dark overlay at `hudOpacity` 0.62
+The chrome mirrors Flutter `UiFlowHud`: dark overlay painted as background
+alpha (Flutter `overlaySurface` @ surface alpha, not whole-widget opacity)
 (`#1A1A1A`), highlight `#2563EB`, 6px corners, a 44px bar with drag grip,
 status, optional batch badge, Tools / Pause / Stop, an expandable steps
 panel above the bar, and Pace (Follow / Fast / Demo) inside Tools. Follow

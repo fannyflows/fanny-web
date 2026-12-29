@@ -89,18 +89,26 @@ test('Pause, Step, and Stop finish the run on a phone viewport', async ({
     return {
       top: host.style.getPropertyValue('top'),
       bottom: host.style.getPropertyValue('bottom'),
+      right: host.style.getPropertyValue('right'),
+      width: host.getBoundingClientRect().width,
       overlap,
       hasGrip: Boolean(host.shadowRoot!.querySelector('[data-hud-grip]')),
       hasBar: Boolean(host.shadowRoot!.querySelector('.bar')),
       paddingBottom: getComputedStyle(document.documentElement).paddingBottom,
+      narrationDisplay: (
+        document.querySelector('[data-fanny-narration]') as HTMLElement
+      ).style.getPropertyValue('display'),
     };
   });
   expect(layout.top).toBe('auto');
   expect(layout.bottom.length).toBeGreaterThan(0);
+  expect(layout.right.length).toBeGreaterThan(0);
+  expect(layout.width).toBeLessThanOrEqual(280 + 1);
   expect(layout.overlap).toBe(false);
   expect(layout.hasGrip).toBe(true);
   expect(layout.hasBar).toBe(true);
   expect(Number.parseFloat(layout.paddingBottom)).toBeGreaterThan(0);
+  expect(layout.narrationDisplay).toBe('none');
 
   await page.getByRole('button', { name: 'Step', exact: true }).tap();
   await expect(hud).toContainText('✓');
