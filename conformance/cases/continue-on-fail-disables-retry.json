@@ -1,0 +1,38 @@
+{
+  "id": "continue-on-fail-disables-retry",
+  "description": "continueOnFail keeps the first failure and does not retry.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "soft",
+            "name": "Soft",
+            "action": "test.flaky",
+            "params": {},
+            "retry": 2,
+            "continueOnFail": true
+          },
+          {
+            "id": "after",
+            "name": "After",
+            "action": "test.kept",
+            "params": {}
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.flaky": { "failTimes": 1, "result": { "ok": true } },
+    "test.kept": { "result": { "kept": true } }
+  },
+  "expect": {
+    "flow": "pass",
+    "stepOutcomes": ["failed", "success"]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": "require-before-when",
+  "description": "require is evaluated before when; a failing require is blocked, not skipped.",
+  "catalog": {
+    "fannyFlow": "1.0",
+    "flows": [
+      {
+        "id": "main",
+        "name": "Main",
+        "steps": [
+          {
+            "id": "seed",
+            "name": "Seed",
+            "action": "test.seed",
+            "params": {},
+            "extract": { "ready": "value" }
+          },
+          {
+            "id": "gate",
+            "name": "Gate",
+            "action": "test.shouldNotRun",
+            "params": {},
+            "require": [
+              {
+                "path": "$vars.ready",
+                "equals": true,
+                "message": "Not ready"
+              }
+            ],
+            "when": { "platform": "__other__" }
+          }
+        ]
+      }
+    ]
+  },
+  "runFlowId": "main",
+  "handlers": {
+    "test.seed": { "result": { "value": false } },
+    "test.shouldNotRun": { "throws": "should not run" }
+  },
+  "expect": {
+    "flow": "fail",
+    "stepOutcomes": ["success", "blocked"],
+    "errorContains": "Not ready"
+  }
+}

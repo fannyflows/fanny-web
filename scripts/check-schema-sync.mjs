@@ -15,21 +15,39 @@ import { fileURLToPath } from 'node:url';
 
 const CANONICAL_URL =
   'https://raw.githubusercontent.com/fannyflows/fanny/main/spec/schema/1.0.json';
+// raw.githubusercontent.com can serve a cached copy for a few minutes after main
+// moves. The contents API returns the current bytes of the same file.
+const CANONICAL_API_URL =
+  'https://api.github.com/repos/fannyflows/fanny/contents/spec/schema/1.0.json?ref=main';
 const PUBLISHED_URL = 'https://fannyflows.dev/schema/1.0.json';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const localPath = join(root, 'schema', '1.0.json');
 const local = readFileSync(localPath);
 
-async function fetchBytes(url) {
-  const response = await fetch(url);
+async function fetchBytes(url, headers) {
+  const response = await fetch(url, headers ? { headers } : undefined);
   if (!response.ok) {
     throw new Error(`${url} → HTTP ${response.status}`);
   }
   return Buffer.from(await response.arrayBuffer());
 }
 
-const canonical = await fetchBytes(CANONICAL_URL);
+async function fetchCanonical() {
+  try {
+    return await fetchBytes(CANONICAL_API_URL, {
+      Accept: 'application/vnd.github.raw',
+      'User-Agent': 'fanny-web-schema-check',
+    });
+  } catch (error) {
+    console.warn(
+      `Could not fetch ${CANONICAL_API_URL} (${error instanceof Error ? error.message : error}). Falling back to ${CANONICAL_URL}.`,
+    );
+    return fetchBytes(CANONICAL_URL);
+  }
+}
+
+const canonical = await fetchCanonical();
 
 if (!local.equals(canonical)) {
   console.error(

@@ -200,7 +200,7 @@ describe('spec conformance', () => {
   });
 
   it('ships every published case file', () => {
-    expect(allFiles.length).toBe(29);
+    expect(allFiles.length).toBe(33);
   });
 
   for (const file of allFiles) {
