@@ -62,8 +62,10 @@ const result = await runner.runFlow('checkout');
 ```
 
 The runner expands `ui.runFlow`, evaluates `require` / `when` / `expect`,
-honours `retry`, `continueOnFail`, `alwaysRun`, and records step outcomes for
-later reporting. Details: [doc/runner.md](./doc/runner.md).
+honours `retry`, `continueOnFail`, `alwaysRun`, and records step outcomes.
+`toJsonReport`, `toJunitReport`, and `exportToPlaywright` turn a result or a
+flow into a report or a Playwright test file.
+Details: [doc/runner.md](./doc/runner.md), [doc/reports.md](./doc/reports.md).
 
 ## DOM driver
 
