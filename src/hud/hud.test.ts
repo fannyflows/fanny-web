@@ -331,7 +331,7 @@ describe('createHud', () => {
     hud.destroy();
   });
 
-  it('docks to the top on narrow viewports and reserves page space', async () => {
+  it('docks to the bottom on narrow viewports and reserves page space', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) =>
       ({
@@ -357,9 +357,16 @@ describe('createHud', () => {
     const catalog = catalogOf([{ id: 'ok', name: 'Ok', action: 'test.ok' }]);
     await hud.run((signal) => runner.runFlow('main', { catalog, signal }));
 
-    expect(host.style.getPropertyValue('top')).toContain('safe-area-inset-top');
-    expect(host.style.getPropertyValue('bottom')).toBe('auto');
-    expect(document.documentElement.style.paddingTop).toMatch(/px$/);
+    expect(host.style.getPropertyValue('top')).toBe('auto');
+    expect(host.style.getPropertyValue('bottom')).toContain(
+      'safe-area-inset-bottom',
+    );
+    expect(host.style.getPropertyValue('right')).toContain(String(8));
+    expect(host.style.getPropertyValue('width')).toMatch(/px$/);
+    expect(
+      Number.parseFloat(host.style.getPropertyValue('width')),
+    ).toBeLessThanOrEqual(280);
+    expect(document.documentElement.style.paddingBottom).toMatch(/px$/);
     expect(shadowOf().querySelector('[data-hud-flow]')?.textContent).toBe(
       'Finished',
     );
@@ -368,7 +375,7 @@ describe('createHud', () => {
         .hidden,
     ).toBe(false);
     hud.destroy();
-    expect(document.documentElement.style.paddingTop).toBe('');
+    expect(document.documentElement.style.paddingBottom).toBe('');
     window.matchMedia = original;
   });
 
@@ -394,9 +401,9 @@ describe('createHud', () => {
     expect(pause.tabIndex).toBeGreaterThanOrEqual(0);
     expect(step.tabIndex).toBeGreaterThanOrEqual(0);
     expect(stop.tabIndex).toBeGreaterThanOrEqual(0);
-    expect(pause.textContent).toMatch(/pause|resume/i);
-    expect(step.textContent).toMatch(/step/i);
-    expect(stop.textContent).toMatch(/stop/i);
+    expect(pause.getAttribute('aria-label')).toMatch(/pause|resume/i);
+    expect(step.getAttribute('aria-label')).toMatch(/step/i);
+    expect(stop.getAttribute('aria-label')).toMatch(/stop/i);
 
     pause.focus();
     expect(pause.matches(':focus') || root.activeElement === pause).toBe(true);
@@ -428,7 +435,7 @@ describe('createHud', () => {
     expect(
       document.head.querySelector('style:not([data-test-host])'),
     ).toBeNull();
-    expect(shadowOf().querySelector('style')?.textContent).toContain('.panel');
+    expect(shadowOf().querySelector('style')?.textContent).toContain('.shell');
     const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
     expect(host.style.getPropertyValue('display')).toBe('block');
 
@@ -555,11 +562,26 @@ describe('createHud', () => {
     await expect
       .poll(() => document.querySelector('[data-fanny-narration]')?.textContent)
       .toContain('Press Go');
+    const narration = document.querySelector(
+      '[data-fanny-narration]',
+    ) as HTMLElement;
+    expect(narration.style.getPropertyValue('display')).not.toBe('none');
     hud.resume();
     await pending;
-    expect(
-      document.querySelector('[data-fanny-narration]')?.textContent ?? '',
-    ).toBe('');
+    expect(narration.textContent ?? '').toBe('');
+    expect(narration.style.getPropertyValue('display')).toBe('none');
+    hud.destroy();
+  });
+
+  it('keeps empty narration display:none despite all:initial chrome', () => {
+    const hud = createHud({ enabled: true, recorder: true });
+    const narration = document.querySelector(
+      '[data-fanny-narration]',
+    ) as HTMLElement;
+    expect(narration.hidden).toBe(true);
+    expect(narration.textContent).toBe('');
+    expect(narration.style.getPropertyValue('display')).toBe('none');
+    expect(narration.getBoundingClientRect().height).toBe(0);
     hud.destroy();
   });
 

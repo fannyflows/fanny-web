@@ -35,6 +35,11 @@ export default tseslint.config(
         process: 'readonly',
         Buffer: 'readonly',
         fetch: 'readonly',
+        setTimeout: 'readonly',
+        AbortSignal: 'readonly',
+        // Browser globals referenced inside Playwright page.evaluate callbacks.
+        window: 'readonly',
+        document: 'readonly',
       },
     },
   },

@@ -88,12 +88,12 @@ Details: [doc/dom.md](./doc/dom.md). Mapping constants:
 
 ## HUD
 
-`createHud({ enabled })` shows the current flow, step, and results while a
-run is in progress, with pause, step, stop, and close. When a run ends it
-shows a Finished summary per flow. It mounts only when the flag is on,
-docks to the top on narrow screens with page padding so content stays
-visible. Pass `pace` / `paceControl` for Flutter-aligned Follow / Fast /
-Demo pacing (default Fast). `recorder: true` adds a recorder that turns
+`createHud({ enabled })` shows a Flutter-aligned run HUD (grip, steps
+panel, Tools / Pace, Pause, Stop) while a flow runs, plus step and close
+on web. When a run ends it shows a Finished summary per flow. It mounts
+only when the flag is on, docks at the bottom with page padding so content
+stays visible. Pass `pace` / `paceControl` for Follow /
+Fast / Demo (default Fast). `recorder: true` adds a recorder that turns
 clicks and typing into Format 1.0 steps. Details: [doc/hud.md](./doc/hud.md).
 
 ## Example app

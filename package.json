@@ -61,7 +61,8 @@
     "example:dev": "vite --config examples/vanilla/vite.config.ts",
     "build:demo": "vite build --config examples/vanilla/vite.config.ts --mode demo",
     "example:typecheck": "tsc -p examples/vanilla/tsconfig.json --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "hud:parity-shots": "node scripts/hud-parity-shots.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
@@ -71,6 +72,7 @@
     "eslint-config-prettier": "^10.1.1",
     "jsdom": "^26.0.0",
     "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
     "prettier": "^3.5.3",
     "tsup": "^8.4.0",
     "typescript": "^5.8.2",
