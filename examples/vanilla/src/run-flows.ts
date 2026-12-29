@@ -6,7 +6,7 @@ import {
   type PaceTimings,
   type UiFlowPace,
 } from '../../../src/index.js';
-import { resolveL10n } from './app.js';
+import { hideLaunchBusy, resolveL10n } from './app.js';
 import {
   fieldDeskCatalog,
   refreshHostCatalog,
@@ -61,38 +61,50 @@ export function setExamplePace(pace: UiFlowPace): void {
 async function runFlows(ids: string[]): Promise<ExampleRunReport> {
   const overlay = exampleHud();
   overlay.setPace(state.pace);
-  await refreshHostCatalog();
-  const catalog = fieldDeskCatalog();
-  const runner = createRunner({
-    enabled: true,
-    catalog,
-    pace: () => overlay.pace,
-    paceTimings: shortTimings(),
-    paceGate: (signal) => overlay.waitPaceGate(signal),
-    dom: {
-      resolveL10n,
-      captureScreenshot: async () => {
-        const shot = await captureFieldDesk();
-        return { bytes: shot.bytes, dataUrl: shot.dataUrl };
+  try {
+    await refreshHostCatalog();
+    const catalog = fieldDeskCatalog();
+    const runner = createRunner({
+      enabled: true,
+      catalog,
+      pace: () => overlay.pace,
+      paceTimings: shortTimings(),
+      paceGate: (signal) => overlay.waitPaceGate(signal),
+      dom: {
+        resolveL10n,
+        captureScreenshot: async () => {
+          const shot = await captureFieldDesk();
+          return { bytes: shot.bytes, dataUrl: shot.dataUrl };
+        },
       },
-    },
-    hooks: overlay.hooks,
-  });
-  registerFieldDeskActions(runner, {
-    setPace: setExamplePace,
-    resetToHome,
-  });
-  return overlay.run(async (signal) => {
-    const results: FlowRunResult[] = [];
-    for (const id of ids) {
-      if (signal.aborted) break;
-      resetToHome();
-      const result = await runner.runFlow(id, { catalog, signal });
-      results.push(result);
-      if (signal.aborted || result.status === 'cancelled') break;
-    }
-    return { results };
-  });
+      hooks: overlay.hooks,
+    });
+    registerFieldDeskActions(runner, {
+      setPace: setExamplePace,
+      resetToHome,
+    });
+    // HUD mounts synchronously before `work` runs. Clear the pill here, as
+    // Flutter does once `UiFlowLauncher.isActive` after `launchBatch`.
+    const pending = overlay.run(async (signal) => {
+      hideLaunchBusy();
+      const results: FlowRunResult[] = [];
+      for (const id of ids) {
+        if (signal.aborted) break;
+        resetToHome();
+        const result = await runner.runFlow(id, { catalog, signal });
+        results.push(result);
+        if (signal.aborted || result.status === 'cancelled') break;
+      }
+      return { results };
+    });
+    hideLaunchBusy();
+    return await pending;
+  } catch (error) {
+    hideLaunchBusy();
+    throw error;
+  } finally {
+    hideLaunchBusy();
+  }
 }
 
 export async function runSampleFlows(): Promise<ExampleRunReport> {

@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Example: the Starting demo… pill hides as soon as the HUD mounts (and on
+  stop, finish, error, or navigation), matching Flutter `DemoLaunchFeedback`
 - Playwright: `fanny-web/playwright` runs Format 1.0 flows on a Playwright
   page with `runFannyFlow`, `runFannyCatalog`, and `loadFannyCatalog`.
   Playwright is an optional peer dependency. The adapter injects the existing
