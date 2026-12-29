@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Playwright: `fanny-web/playwright` runs Format 1.0 flows on a Playwright
+  page with `runFannyFlow`, `runFannyCatalog`, and `loadFannyCatalog`.
+  Playwright is an optional peer dependency. The adapter injects the existing
+  runner and returns the same JSON and JUnit reports. CI runs the Field desk
+  catalog through the adapter
 - Example: Field desk flows are pinned to demo-flows `v1.0.0`
   (`examples/vanilla/demo_flows.lock`). `npm run sync:field-desk-flows -- --check`
   fails CI on drift. The Host catalog switch loads the published index and

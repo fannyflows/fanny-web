@@ -96,6 +96,8 @@ if (isFannyEnabled()) {
       setExamplePace(state.pace);
     });
     await catalogReady;
+    const { installPlaywrightHost } = await import('./playwright-host.js');
+    installPlaywrightHost();
     const { bootMcpBridge } = await import('./mcp-bridge-boot.js');
     await bootMcpBridge();
   };

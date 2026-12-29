@@ -38,6 +38,13 @@ function packJson(cwd) {
 const rootPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const mcpPkg = JSON.parse(readFileSync(join(mcpDir, 'package.json'), 'utf8'));
 
+if (rootPkg.peerDependencies?.playwright == null) {
+  fail('Root package.json must declare playwright as a peer dependency.');
+}
+if (rootPkg.peerDependenciesMeta?.playwright?.optional !== true) {
+  fail('playwright peer dependency must be optional.');
+}
+
 if (rootPkg.bin) {
   fail(
     'Root package.json must not declare bin (fanny-web-mcp belongs to mcp/).',
@@ -88,6 +95,17 @@ if (mcpServerPaths.length > 0) {
   fail(
     `Root npm pack must not include mcp/ server files:\n${mcpServerPaths.join('\n')}`,
   );
+}
+
+for (const needed of [
+  'dist/playwright/index.js',
+  'dist/playwright/index.cjs',
+  'dist/playwright/index.d.ts',
+  'dist/playwright-page.global.js',
+]) {
+  if (!rootPaths.includes(needed)) {
+    fail(`Root npm pack must include ${needed}.`);
+  }
 }
 
 const mcpPack = packJson(mcpDir);

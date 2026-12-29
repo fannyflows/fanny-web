@@ -74,6 +74,9 @@ jobs:
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps chromium webkit
 
+      - name: Build Playwright adapter
+        run: npm run build:playwright
+
       - name: End-to-end sample flows
         run: npm run test:e2e
 

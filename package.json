@@ -46,6 +46,19 @@
       "types": "./dist/mcp-bridge/index.d.ts",
       "import": "./dist/mcp-bridge/index.js",
       "require": "./dist/mcp-bridge/index.cjs"
+    },
+    "./playwright": {
+      "types": "./dist/playwright/index.d.ts",
+      "import": "./dist/playwright/index.js",
+      "require": "./dist/playwright/index.cjs"
+    }
+  },
+  "peerDependencies": {
+    "playwright": ">=1.40.0"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
     }
   },
   "files": [
@@ -56,7 +69,8 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsup && npm run build --prefix mcp",
+    "build": "npm run build:playwright && npm run build --prefix mcp",
+    "build:playwright": "tsup && tsup --config tsup.playwright-page.config.ts",
     "build:mcp": "npm run build --prefix mcp",
     "test": "vitest run && npm run test --prefix mcp",
     "lint": "eslint .",
@@ -69,7 +83,7 @@
     "example:dev": "vite --config examples/vanilla/vite.config.ts",
     "build:demo": "vite build --config examples/vanilla/vite.config.ts --mode demo",
     "example:typecheck": "tsc -p examples/vanilla/tsconfig.json --noEmit",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build:playwright && playwright test",
     "test:e2e:demo": "npm run build:demo && FANNY_DEMO_PREVIEW=1 playwright test",
     "hud:parity-shots": "node scripts/hud-parity-shots.mjs",
     "mcp": "node mcp/dist/cli.js"

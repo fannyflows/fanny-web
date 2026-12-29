@@ -76,6 +76,15 @@ honours `retry`, `continueOnFail`, `alwaysRun`, and records step outcomes.
 flow into a report or a Playwright test file.
 Details: [doc/runner.md](./doc/runner.md), [doc/reports.md](./doc/reports.md).
 
+## Playwright
+
+Fanny is Playwright’s companion: write and repair flows in the app, then run
+them in CI with Playwright. `fanny-web/playwright` exports
+`runFannyFlow(page, flow, options?)`, plus catalog and URL helpers. Playwright
+is an optional peer dependency. The adapter reuses the in-page runner and
+returns the same JSON and JUnit reports. It does not mount a runner grid.
+Import it from tests only. Details: [doc/playwright.md](./doc/playwright.md).
+
 ## DOM driver
 
 Pass `dom: true` (or `createDomDriver({ root, testIdAttribute })`) to run

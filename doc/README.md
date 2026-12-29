@@ -8,6 +8,7 @@ project notes that would clutter that page.
 - [Loading flows](./loading-flows.md) — catalogs, expansion, tokens, assertions
 - [Running flows](./runner.md) — `createRunner`, registry, lifecycle, hooks
 - [Reports](./reports.md) — JSON, JUnit, and Playwright export
+- [Playwright adapter](./playwright.md) — run Format 1.0 flows from Playwright tests
 - [DOM driver](./dom.md) — finders, `ui.*` actions, password masking
 - [HUD](./hud.md) — run overlay, highlight, pause / step / stop
 - [Example app](./example.md) — Field desk screens, vendored flows, and the static demo
