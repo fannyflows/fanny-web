@@ -1,9 +1,12 @@
+import { createFlowRunnerPage } from '../../../src/index.js';
 import {
   mountApp,
   setBreakFlowHandler,
+  setLaunchBusy,
   setRunAllHandler,
   setWatchHandler,
 } from './app.js';
+import { fieldDeskCatalog } from './catalog.js';
 import { isDemoBuild, isFannyEnabled } from './fanny-flag.js';
 import type { ExampleRunReport } from './run-flows.js';
 import { state, subscribe } from './state.js';
@@ -29,20 +32,47 @@ declare global {
 
 if (isFannyEnabled()) {
   const start = async () => {
-    const { runSampleFlows, runOneFlow, pauseExampleHud, setExamplePace } =
-      await import('./run-flows.js');
+    const {
+      runSampleFlows,
+      runOneFlow,
+      runFlowIds,
+      pauseExampleHud,
+      setExamplePace,
+      exampleRecorder,
+    } = await import('./run-flows.js');
     window.fannyExample = {
       runAll: runSampleFlows,
       runFlow: runOneFlow,
       pause: pauseExampleHud,
       setPace: setExamplePace,
     };
+    const runnerPage = createFlowRunnerPage({
+      enabled: true,
+      flows: () =>
+        fieldDeskCatalog().flows.map((flow) => ({
+          id: flow.id,
+          name: flow.name,
+          description: flow.description,
+          domain: flow.domain,
+          layer: flow.layer,
+          mutates: flow.mutates,
+          excludeFromRunAll: flow.excludeFromRunAll,
+          hidden: flow.hidden,
+          host: flow.id === 'host_smoke' || flow.name.includes('host'),
+        })),
+      onRun: (ids) => {
+        void runFlowIds(ids);
+      },
+      onRecord: () => {
+        exampleRecorder()?.start();
+      },
+    });
     setWatchHandler(() => {
       setExamplePace('follow');
-      void runSampleFlows();
+      void runSampleFlows().finally(() => setLaunchBusy(false));
     });
     setRunAllHandler(() => {
-      void runSampleFlows();
+      runnerPage.open();
     });
     setBreakFlowHandler((flowId) => {
       setExamplePace('follow');

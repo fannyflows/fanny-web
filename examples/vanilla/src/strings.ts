@@ -17,6 +17,7 @@ const EN: Record<string, string> = {
     'Runs the demo flows live on this app — real taps, drags, and captions, no setup.',
   'demo.watchAction': 'Start demo',
   'demo.allFlows': 'All flows',
+  'demo.starting': 'Starting demo…',
   'demo.notNow': 'Not now',
   'break.title': 'Break the app',
   'break.subtitle':
@@ -138,6 +139,7 @@ const ES: Record<string, string> = {
     'Ejecuta los flujos demo en vivo en esta app — toques, arrastres y subtítulos reales, sin configuración.',
   'demo.watchAction': 'Iniciar demo',
   'demo.allFlows': 'Todos los flujos',
+  'demo.starting': 'Iniciando demo…',
   'demo.notNow': 'Ahora no',
   'break.title': 'Rompe la app',
   'break.subtitle':
@@ -152,6 +154,8 @@ const ES: Record<string, string> = {
   'break.offlineHint':
     'Falla el detalle a propósito, quita offline y reintenta.',
   'break.reset': 'Restaurar laboratorio',
+  'break.footer':
+    'Los mismos interruptores que Ajustes → Laboratorio. Restaurar los apaga.',
   'login.fannyLine':
     'Fanny conduce esta app de punta a punta: toques, arrastres, diálogos, HTTP y auditorías.',
   'login.signInHint': 'Explora el tablero tú mismo.',
@@ -211,6 +215,8 @@ const ES: Record<string, string> = {
   'schedule.none': 'Aún no hay visita reservada',
   'inbox.title': 'Bandeja',
   'inbox.empty': 'Bandeja a cero',
+  'inbox.emptyHint':
+    'Nada pendiente. Desliza una fila o archiva todo cuando lleguen mensajes.',
   'site.title': 'Sitio',
   'site.noContacts': 'Sin contactos',
   'site.lead': 'Responsable',
@@ -219,10 +225,22 @@ const ES: Record<string, string> = {
   'settings.darkMode': 'Modo oscuro',
   'settings.pace': 'Ritmo de los flujos',
   'settings.lab': 'Laboratorio',
+  'settings.labIntro':
+    'Interruptores de fallos y casos límite que los flujos del demo activan a propósito.',
+  'settings.labHint':
+    'Déjalos apagados salvo que un flujo lo pida — cada uno es un escenario, no una preferencia.',
   'settings.brokenLayout': 'Layout roto',
+  'settings.brokenLayoutHint':
+    'Fuerza un overflow de RenderFlex para que ui.auditScreen lo detecte.',
   'settings.flakySync': 'Sync inestable',
+  'settings.flakySyncHint':
+    'app.flakySync falla dos veces y luego funciona — retry lo marca flaky.',
   'settings.offline': 'Simular sin conexión',
+  'settings.offlineHint':
+    'El detalle y el sync fallan hasta que apagues el interruptor.',
   'settings.hostCatalog': 'Catálogo del host',
+  'settings.hostCatalogHint':
+    'Inyecta flujos del host (badge Host) junto al catálogo embebido.',
   'common.signedInAs': 'Sesión de',
 };
 

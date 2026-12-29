@@ -88,6 +88,14 @@ export async function runSampleFlows(): Promise<ExampleRunReport> {
   return runFlows(runAllFlows(catalog).map((flow) => flow.id));
 }
 
+export async function runFlowIds(ids: string[]): Promise<ExampleRunReport> {
+  return runFlows(ids);
+}
+
+export function exampleRecorder() {
+  return exampleHud().recorder;
+}
+
 export async function runOneFlow(flowId: string): Promise<ExampleRunReport> {
   return runFlows([flowId]);
 }

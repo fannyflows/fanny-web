@@ -9,6 +9,7 @@ import {
 } from './data.js';
 import { isFannyEnabled } from './fanny-flag.js';
 import { syncJobs } from './handlers.js';
+import { icon } from './icons.js';
 import {
   archiveMessage,
   markDone,
@@ -22,26 +23,31 @@ import {
 import { lookup } from './strings.js';
 
 const NAV = [
-  { key: 'navDashboard', label: 'nav.dashboard', tab: 0 },
-  { key: 'navBoard', label: 'nav.board', tab: 1 },
-  { key: 'navSchedule', label: 'nav.schedule', tab: 2 },
-  { key: 'navInbox', label: 'nav.inbox', tab: 3 },
-  { key: 'navSettings', label: 'nav.settings', tab: 4 },
+  { key: 'navDashboard', label: 'nav.dashboard', tab: 0, icon: 'insights' },
+  { key: 'navBoard', label: 'nav.board', tab: 1, icon: 'view_kanban' },
+  { key: 'navSchedule', label: 'nav.schedule', tab: 2, icon: 'event' },
+  { key: 'navInbox', label: 'nav.inbox', tab: 3, icon: 'inbox' },
+  { key: 'navSettings', label: 'nav.settings', tab: 4, icon: 'settings' },
 ] as const;
 
-const PHOTOS = [
-  'Gauge',
-  'Valve',
-  'Panel',
-  'Seal',
-  'Pressure',
-  'Bracket',
-  'Filter',
-  'Sign-off',
+const PHOTOS: Array<[string, string]> = [
+  ['thermostat', 'Gauge'],
+  ['plumbing', 'Valve'],
+  ['electrical_services', 'Panel'],
+  ['handyman', 'Seal'],
+  ['water_drop', 'Pressure'],
+  ['construction', 'Bracket'],
+  ['grid_view', 'Filter'],
+  ['verified', 'Sign-off'],
 ];
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEK_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 let rootEl: HTMLElement | undefined;
 let draggingId: string | null = null;
+let dragArmed = false;
+let dragTimer: number | undefined;
 let suppressJobClick = false;
 let jobLoad:
   | {
@@ -60,11 +66,15 @@ let jobLoad:
   | undefined;
 let loginError = '';
 let loginBusy = false;
+let loginEmail = '';
+let loginPassword = '';
+let seenResetTick = state.resetTick;
 let syncing = false;
 let syncError: string | null = null;
 let syncedAt: Date | null = null;
+let launchBusy = false;
 let watchHandler: (() => void) | undefined;
-let runAllHandler: (() => void) | undefined;
+let runnerHandler: (() => void) | undefined;
 let breakFlowHandler: ((flowId: string) => void) | undefined;
 
 function t(key: string): string {
@@ -88,7 +98,7 @@ export function setWatchHandler(handler: () => void): void {
   watchHandler = handler;
 }
 export function setRunAllHandler(handler: () => void): void {
-  runAllHandler = handler;
+  runnerHandler = handler;
 }
 export function setBreakFlowHandler(handler: (flowId: string) => void): void {
   breakFlowHandler = handler;
@@ -96,6 +106,75 @@ export function setBreakFlowHandler(handler: (flowId: string) => void): void {
 
 export function resolveL10n(key: string): string | undefined {
   return lookup(state.locale, key);
+}
+
+export function setLaunchBusy(busy: boolean): void {
+  launchBusy = busy;
+  notify();
+}
+
+function wideNav(): boolean {
+  return window.innerWidth >= 900;
+}
+
+function btn(
+  label: string,
+  opts: {
+    testid?: string;
+    variant?: 'primary' | 'secondary' | 'ghost';
+    iconName?: string;
+    compact?: boolean;
+    expand?: boolean;
+    disabled?: boolean;
+    extra?: string;
+  } = {},
+): string {
+  const variant = opts.variant ?? 'primary';
+  const classes = [
+    'btn',
+    variant === 'primary' ? '' : variant,
+    opts.compact ? 'compact' : '',
+    opts.expand ? 'expand' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return `<button type="button" class="${classes}" ${
+    opts.testid ? `data-testid="${opts.testid}"` : ''
+  } ${opts.disabled ? 'disabled' : ''} ${opts.extra ?? ''}>${
+    opts.iconName ? icon(opts.iconName, opts.compact ? 15 : 17) : ''
+  }<span>${esc(label)}</span></button>`;
+}
+
+function field(opts: {
+  testid: string;
+  label: string;
+  value?: string;
+  type?: string;
+  hint?: string;
+  autocomplete?: string;
+  suffix?: string;
+}): string {
+  const input = `<input data-testid="${opts.testid}" type="${opts.type ?? 'text'}" value="${esc(opts.value ?? '')}" placeholder="${esc(opts.hint ?? '')}" ${
+    opts.autocomplete ? `autocomplete="${opts.autocomplete}"` : ''
+  } />`;
+  if (opts.suffix) {
+    return `<label class="field"><span>${esc(opts.label)}</span><span class="field-suffix">${input}${icon(opts.suffix, 18)}</span></label>`;
+  }
+  return `<label class="field"><span>${esc(opts.label)}</span>${input}</label>`;
+}
+
+function selectField(opts: {
+  testid: string;
+  label: string;
+  value: string;
+  options: readonly string[];
+}): string {
+  return `<label class="field"><span>${esc(opts.label)}</span><select data-testid="${opts.testid}">${opts.options
+    .map(
+      (option) =>
+        `<option ${option === opts.value ? 'selected' : ''}>${esc(option)}</option>`,
+    )
+    .join('')}</select></label>`;
 }
 
 async function loadJob(job: Job): Promise<void> {
@@ -163,60 +242,97 @@ function visibleOpen(): Job[] {
 
 function jobRow(job: Job, prefix?: string): string {
   const key = prefix ? `${prefix}${job.id}` : rowKey(job);
-  const star = state.starred.has(job.id)
-    ? `<span data-icon="starFilled" aria-hidden="true">★</span>`
-    : '';
+  const star = state.starred.has(job.id) ? icon('star_filled', 14) : '';
   const overdue =
     job.dueInDays < 0
-      ? `<span class="chip warn">${esc(t('dashboard.overdue'))}</span>`
+      ? `<span class="chip warning">${icon('warning', 12)}${esc(t('dashboard.overdue'))}</span>`
       : '';
   return `
-    <button type="button" class="job-row" data-testid="${key}" data-job="${job.id}" ${prefix ? '' : 'draggable="true"'}>
-      <span class="job-id">${esc(job.id.toUpperCase())}</span>
-      <span class="job-title">${esc(job.title)}</span>
-      ${star}
-      <span class="job-sub">${esc(job.subtitle)}</span>
-      ${overdue}
+    <button type="button" class="job-row" data-testid="${key}" data-job="${job.id}" ${prefix ? '' : 'data-draggable="true"'}>
+      <span class="job-top">
+        <span class="job-id">${esc(job.id.toUpperCase())}</span>
+        <span class="job-title">${esc(job.title)}</span>
+        ${star}
+      </span>
+      <span class="job-bottom">
+        <span class="job-sub">${esc(job.subtitle)}</span>
+        ${overdue}
+      </span>
     </button>`;
 }
 
-function loginView(): string {
-  const showCard =
-    isFannyEnabled() && state.demoAvailable && state.pace !== 'fast';
-  return `
-    <section class="login">
-      <h1>${esc(t('app.title'))}</h1>
-      <p class="lead">${esc(t('login.fannyLine'))}</p>
-      <h2>${esc(t('action.signIn'))}</h2>
-      <p class="hint">${esc(t('login.signInHint'))}</p>
-      <label>${esc(t('field.email'))}
-        <input data-testid="emailField" type="email" autocomplete="username" />
-      </label>
-      <label>${esc(t('field.password'))}
-        <input data-testid="passwordField" type="password" autocomplete="current-password" />
-      </label>
-      ${loginError ? `<p class="error" data-testid="loginError">${esc(loginError)}</p>` : ''}
-      <button data-testid="signInButton" type="button" ${loginBusy ? 'disabled' : ''}>${esc(t('action.signIn'))}</button>
-      <p class="creds">${DEMO_EMAIL} / ${DEMO_PASSWORD}</p>
-    </section>
-    ${
-      showCard
-        ? `<aside class="demo-card" data-testid="demoStartCard">
+function demoCardVisible(): boolean {
+  return isFannyEnabled() && state.demoAvailable && state.pace !== 'fast';
+}
+
+function demoCardHtml(): string {
+  if (!demoCardVisible()) return '';
+  return `<aside class="demo-card" data-testid="demoStartCard">
             <div class="demo-card-head">
               <div>
                 <strong>${esc(t('demo.watchTitle'))}</strong>
                 <p>${esc(t('demo.watchSubtitle'))}</p>
               </div>
-              <button type="button" class="icon" data-testid="demoStartDismiss" aria-label="${esc(t('demo.notNow'))}">×</button>
+              <button type="button" class="icon-btn" data-testid="demoStartDismiss" aria-label="${esc(t('demo.notNow'))}">${icon('close', 18)}</button>
             </div>
-            <button type="button" data-testid="demoStartWatch">${esc(t('demo.watchAction'))}</button>
-            <div class="row">
-              <button type="button" class="secondary" data-testid="demoStartAllFlows">${esc(t('demo.allFlows'))}</button>
-              <button type="button" class="secondary" data-testid="demoStartBreak">${esc(t('action.breakApp'))}</button>
+            ${btn(t('demo.watchAction'), {
+              testid: 'demoStartWatch',
+              iconName: 'play_circle',
+              compact: true,
+              expand: true,
+            })}
+            <div class="demo-actions">
+              ${btn(t('demo.allFlows'), {
+                testid: 'demoStartAllFlows',
+                variant: 'secondary',
+                iconName: 'play_circle',
+                compact: true,
+                expand: true,
+              })}
+              ${btn(t('action.breakApp'), {
+                testid: 'demoStartBreak',
+                variant: 'secondary',
+                iconName: 'warning',
+                compact: true,
+                expand: true,
+              })}
             </div>
-          </aside>`
-        : ''
-    }`;
+          </aside>`;
+}
+
+function loginView(): string {
+  const showCard = demoCardVisible();
+  return `
+    <div class="login-wrap">
+      <section class="login ${showCard ? 'with-demo' : ''}">
+        <h1>${esc(t('app.title'))}</h1>
+        <p class="lead">${esc(t('login.fannyLine'))}</p>
+        <h2>${esc(t('action.signIn'))}</h2>
+        <p class="hint">${esc(t('login.signInHint'))}</p>
+        ${field({
+          testid: 'emailField',
+          label: t('field.email'),
+          value: loginEmail,
+          type: 'email',
+          autocomplete: 'username',
+        })}
+        ${field({
+          testid: 'passwordField',
+          label: t('field.password'),
+          value: loginPassword,
+          type: 'password',
+          autocomplete: 'current-password',
+        })}
+        ${loginError ? `<p class="error" data-testid="loginError">${esc(loginError)}</p>` : ''}
+        ${btn(t('action.signIn'), {
+          testid: 'signInButton',
+          variant: 'secondary',
+          expand: true,
+          disabled: loginBusy,
+        })}
+        <p class="creds">${DEMO_EMAIL} / ${DEMO_PASSWORD}</p>
+      </section>
+    </div>`;
 }
 
 function metric(
@@ -224,11 +340,49 @@ function metric(
   label: string,
   value: number,
   caption?: string,
+  accented = false,
 ): string {
-  return `<article class="metric">
+  return `<article class="metric ${accented ? 'accented' : ''}">
     <p>${esc(label)}</p>
     <strong data-testid="${key}">${value}</strong>
-    ${caption ? `<span>${esc(caption)}</span>` : ''}
+    ${caption ? `<span class="hint">${esc(caption)}</span>` : ''}
+  </article>`;
+}
+
+function weekChart(): string {
+  const today = new Date();
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const mondayOffset = (day.getDay() + 6) % 7;
+  const start = new Date(day);
+  start.setDate(day.getDate() - mondayOffset);
+  const bars = Array.from({ length: 7 }, () => 0);
+  const bucket = (job: Job, asToday = false) => {
+    const due = asToday
+      ? day
+      : new Date(
+          day.getFullYear(),
+          day.getMonth(),
+          day.getDate() + job.dueInDays,
+        );
+    const index = Math.round((due.getTime() - start.getTime()) / 86400000);
+    if (index >= 0 && index < 7) bars[index] += 1;
+  };
+  for (const job of state.catalog) bucket(job);
+  for (const job of state.done) bucket(job, true);
+  const peak = Math.max(1, ...bars);
+  return `<article class="card">
+    <div class="card-title"><h3>${esc(t('dashboard.week'))}</h3></div>
+    <div class="week-chart">
+      ${bars
+        .map((count, index) => {
+          const height = count === 0 ? 3 : Math.round(60 * (count / peak));
+          return `<div class="week-col ${index === mondayOffset ? 'today' : ''}">
+            <div class="week-bar" style="height:${height}px"></div>
+            <span>${WEEK_LETTERS[index]}</span>
+          </div>`;
+        })
+        .join('')}
+    </div>
   </article>`;
 }
 
@@ -241,6 +395,9 @@ function dashboardView(): string {
       : syncedAt
         ? `${t('dashboard.synced')} · ${String(syncedAt.getHours()).padStart(2, '0')}:${String(syncedAt.getMinutes()).padStart(2, '0')}`
         : t('dashboard.synced');
+  const chip = syncing
+    ? ''
+    : `<span class="chip ${syncError ? 'warning' : 'positive'}">${icon(syncError ? 'warning' : 'check_circle', 12)}${esc(syncError ? t('dashboard.syncFailed') : t('dashboard.synced'))}</span>`;
   return `
     <section class="page">
       <div class="page-head">
@@ -248,11 +405,17 @@ function dashboardView(): string {
           <h2>${esc(t('dashboard.today'))}</h2>
           <p class="mono" data-testid="todayLabel">${isoDate(new Date())}</p>
         </div>
-        <button type="button" class="secondary" data-testid="refreshButton">${esc(t('action.refresh'))}</button>
+        ${btn(t('action.refresh'), {
+          testid: 'refreshButton',
+          variant: 'secondary',
+          iconName: 'refresh',
+          compact: true,
+          disabled: syncing,
+        })}
       </div>
       <div class="metrics">
         ${metric('metricOpen', t('dashboard.open'), state.catalog.length)}
-        ${metric('metricDone', t('dashboard.done'), state.done.length)}
+        ${metric('metricDone', t('dashboard.done'), state.done.length, undefined, true)}
         ${metric(
           'metricOverdue',
           t('dashboard.overdue'),
@@ -263,14 +426,15 @@ function dashboardView(): string {
         )}
       </div>
       <article class="card">
-        <h3>${esc(t('dashboard.sync'))}</h3>
-        <p data-testid="syncStatus">${esc(syncLabel)}</p>
+        <div class="card-title"><h3>${esc(t('dashboard.sync'))}</h3>${chip}</div>
+        <p class="hint" data-testid="syncStatus">${esc(syncLabel)}</p>
       </article>
-      <h3>${esc(t('dashboard.recent'))}</h3>
+      ${weekChart()}
+      <h3 class="section-title">${esc(t('dashboard.recent'))}</h3>
       <div class="card list">
         ${
           state.catalog.length === 0
-            ? `<p>${esc(t('board.empty'))}</p>`
+            ? `<div class="empty"><strong>${esc(t('board.empty'))}</strong></div>`
             : state.catalog
                 .slice(0, 5)
                 .map((job) => jobRow(job, 'todayRow_'))
@@ -282,42 +446,68 @@ function dashboardView(): string {
 
 function boardView(): string {
   const open = visibleOpen();
-  return `
-    <section class="page board">
-      <div class="search-row">
-        <label>${esc(t('field.search'))}
-          <input data-testid="searchField" value="${esc(state.search)}" placeholder="${esc(t('field.searchHint'))}" />
-        </label>
-        <button type="button" class="secondary" data-testid="siteButton">${esc(t('action.site'))}</button>
-      </div>
-      <div class="lanes">
+  const width = window.innerWidth;
+  const stacked = width < 560;
+  const lanes = `
+      <div class="lanes ${stacked ? 'stacked' : ''}">
         <div class="lane">
-          <h3>${esc(t('board.open'))} <span>${open.length}</span></h3>
+          <div class="lane-head"><strong>${esc(t('board.open'))}</strong><span class="chip">${open.length}</span></div>
+          <div class="lane-rule"></div>
           <div class="lane-list" data-testid="laneOpen">
-            ${open.length ? open.map((job) => jobRow(job)).join('') : `<p>${esc(t('board.empty'))}</p>`}
+            ${open.length ? open.map((job) => jobRow(job)).join('') : `<div class="lane-empty">${esc(t('board.empty'))}</div>`}
           </div>
         </div>
-        <div class="lane done" data-testid="laneDone">
-          <h3>${esc(t('board.done'))} <span>${state.done.length}</span></h3>
+        <div class="lane accented" data-testid="laneDone">
+          <div class="lane-head"><strong>${esc(t('board.done'))}</strong><span class="chip info">${state.done.length}</span></div>
+          <div class="lane-rule"></div>
           <div class="lane-list">
-            ${state.done.length ? state.done.map((job) => jobRow(job)).join('') : `<p>${esc(t('board.doneEmpty'))}</p>`}
+            ${state.done.length ? state.done.map((job) => jobRow(job)).join('') : `<div class="lane-empty">${esc(t('board.doneEmpty'))}</div>`}
           </div>
         </div>
-      </div>
-      <article class="card form">
-        <label>${esc(t('field.site'))}
-          <select data-testid="siteField">${SITES.map((site) => `<option ${site === state.site ? 'selected' : ''}>${esc(site)}</option>`).join('')}</select>
-        </label>
-        <label>${esc(t('field.note'))}
-          <input data-testid="noteField" value="${esc(state.note)}" />
-        </label>
-        <button type="button" data-testid="doneButton" ${state.done.length === 0 ? 'disabled' : ''}>${esc(t('action.markDone'))}</button>
+      </div>`;
+  const form = `<article class="card form">
+        ${selectField({
+          testid: 'siteField',
+          label: t('field.site'),
+          value: state.site,
+          options: SITES,
+        })}
+        ${field({
+          testid: 'noteField',
+          label: t('field.note'),
+          value: state.note,
+        })}
+        ${btn(t('action.markDone'), {
+          testid: 'doneButton',
+          iconName: 'check_circle',
+          expand: true,
+          disabled: state.done.length === 0,
+        })}
         ${
           state.doneLine
             ? `<p class="done-line" data-testid="doneLabel">${esc(state.doneLine)}</p>`
-            : `<p data-testid="nothingDone">${esc(t('board.nothingDone'))}</p>`
+            : `<p class="hint" data-testid="nothingDone">${esc(t('board.nothingDone'))}</p>`
         }
-      </article>
+      </article>`;
+  return `
+    <section class="board">
+      <div class="search-row">
+        ${field({
+          testid: 'searchField',
+          label: t('field.search'),
+          value: state.search,
+          hint: t('field.searchHint'),
+          suffix: 'search',
+        })}
+        ${btn(t('action.site'), {
+          testid: 'siteButton',
+          variant: 'secondary',
+          iconName: 'place',
+        })}
+      </div>
+      <div class="board-body">
+        ${width >= 780 ? `${lanes}${form}` : `${form}${lanes}`}
+      </div>
     </section>`;
 }
 
@@ -327,32 +517,47 @@ function scheduleView(): string {
     const date = new Date(today);
     date.setDate(today.getDate() + index);
     const iso = isoDate(date);
-    return `<button type="button" class="day" data-testid="day_${index}" data-iso="${iso}">
-      <span>${date.toLocaleDateString(state.locale, { weekday: 'short' })}</span>
-      <span class="mono">${iso}</span>
+    const selected = state.visitDate.trim() === iso;
+    const weekday = WEEKDAYS[(date.getDay() + 6) % 7];
+    return `<button type="button" class="day ${selected ? 'selected' : ''}" data-testid="day_${index}" data-iso="${iso}">
+      <span class="wd">${weekday}</span>
+      <span class="iso">${iso}</span>
     </button>`;
   }).join('');
   return `
     <section class="page">
-      <h2>${esc(t('schedule.days'))}</h2>
+      <h3 class="section-title">${esc(t('schedule.days'))}</h3>
       <div class="day-strip" data-testid="dayStrip">${days}</div>
       ${
         state.bookedVisit
-          ? `<p class="card" data-testid="visitLabel">${esc(state.bookedVisit)}</p>`
-          : `<p class="hint">${esc(t('schedule.none'))}</p>`
+          ? `<article class="card accented"><div class="visit-booked">${icon('event_available', 18)}<p data-testid="visitLabel">${esc(state.bookedVisit)}</p></div></article>`
+          : `<article class="card"><p class="hint">${esc(t('schedule.none'))}</p></article>`
       }
       <article class="card form">
-        <h3>${esc(t('schedule.title'))}</h3>
-        <label>${esc(t('field.visitDate'))}
-          <input data-testid="visitDateField" value="${esc(state.visitDate)}" placeholder="YYYY-MM-DD" />
-        </label>
-        <label>${esc(t('field.slot'))}
-          <select data-testid="visitSlotField">${VISIT_SLOTS.map((slot) => `<option ${slot === state.visitSlot ? 'selected' : ''}>${esc(slot)}</option>`).join('')}</select>
-        </label>
-        <label>${esc(t('field.reference'))}
-          <input data-testid="visitRefField" value="${esc(state.visitRef)}" placeholder="FD-0000" />
-        </label>
-        <button type="button" data-testid="bookVisitButton">${esc(t('action.bookVisit'))}</button>
+        <div class="card-title"><h3>${esc(t('schedule.title'))}</h3></div>
+        ${field({
+          testid: 'visitDateField',
+          label: t('field.visitDate'),
+          value: state.visitDate,
+          hint: 'YYYY-MM-DD',
+        })}
+        ${selectField({
+          testid: 'visitSlotField',
+          label: t('field.slot'),
+          value: state.visitSlot,
+          options: VISIT_SLOTS,
+        })}
+        ${field({
+          testid: 'visitRefField',
+          label: t('field.reference'),
+          value: state.visitRef,
+          hint: 'FD-0000',
+        })}
+        ${btn(t('action.bookVisit'), {
+          testid: 'bookVisitButton',
+          iconName: 'event',
+          expand: true,
+        })}
       </article>
     </section>`;
 }
@@ -361,22 +566,29 @@ function inboxView(): string {
   return `
     <section class="page">
       <div class="page-head">
-        <h2>${esc(t('inbox.title'))} <span data-testid="inboxCount">${state.inbox.length}</span></h2>
-        <button type="button" class="secondary" data-testid="archiveAllButton" ${state.inbox.length ? '' : 'disabled'}>${esc(t('action.archiveAll'))}</button>
+        <h2>${esc(t('inbox.title'))} <span class="hint" data-testid="inboxCount">${state.inbox.length}</span></h2>
+        ${btn(t('action.archiveAll'), {
+          testid: 'archiveAllButton',
+          variant: 'secondary',
+          iconName: 'archive',
+          compact: true,
+          disabled: state.inbox.length === 0,
+        })}
       </div>
       ${
         state.inbox.length === 0
-          ? `<div data-testid="inboxEmpty"><h3>${esc(t('inbox.empty'))}</h3><p>${esc(t('inbox.emptyHint'))}</p></div>`
+          ? `<div class="empty" data-testid="inboxEmpty">${icon('inbox', 28)}<strong>${esc(t('inbox.empty'))}</strong><p>${esc(t('inbox.emptyHint'))}</p></div>`
           : `<div class="card list">${state.inbox
               .map(
                 (
                   message,
                 ) => `<div class="inbox-row" data-testid="inboxRow_${message.id}" aria-label="inboxMessage">
-                  <div>
+                  ${icon('inbox', 18)}
+                  <div class="inbox-copy">
                     <strong>${esc(message.title)}</strong>
                     <p>${esc(message.body)}</p>
                   </div>
-                  <button type="button" data-testid="archiveRow_${message.id}" aria-label="archiveMessage">${esc(t('action.archive'))}</button>
+                  <button type="button" class="icon-btn" data-testid="archiveRow_${message.id}" aria-label="archiveMessage">${icon('archive', 20)}</button>
                 </div>`,
               )
               .join('')}</div>`
@@ -387,29 +599,51 @@ function inboxView(): string {
 function settingsView(): string {
   return `
     <section class="page">
-      <h3>${esc(t('settings.language'))}</h3>
+      <h3 class="section-title">${esc(t('settings.language'))}</h3>
       <div class="card row">
-        <button type="button" data-testid="localeEnglish" class="${state.locale === 'en' ? '' : 'secondary'}">English</button>
-        <button type="button" data-testid="localeSpanish" class="${state.locale === 'es' ? '' : 'secondary'}">Español</button>
+        ${btn('English', {
+          testid: 'localeEnglish',
+          variant: state.locale === 'en' ? 'primary' : 'secondary',
+          compact: true,
+        })}
+        ${btn('Español', {
+          testid: 'localeSpanish',
+          variant: state.locale === 'es' ? 'primary' : 'secondary',
+          compact: true,
+        })}
       </div>
-      <h3>${esc(t('settings.appearance'))}</h3>
-      <div class="card">
-        <label class="switch">
+      <h3 class="section-title">${esc(t('settings.appearance'))}</h3>
+      <div class="card settings-card">
+        <label class="switch-row">
           <span>${esc(t('settings.darkMode'))}</span>
-          <input data-testid="darkModeSwitch" type="checkbox" ${state.darkMode ? 'checked' : ''} />
+          <input class="switch" data-testid="darkModeSwitch" type="checkbox" ${state.darkMode ? 'checked' : ''} />
         </label>
-        <div class="row">
-          <span>${esc(t('settings.pace'))}</span>
-          <button type="button" data-testid="paceFollow" class="${state.pace === 'follow' ? '' : 'secondary'}">Follow</button>
-          <button type="button" data-testid="paceFast" class="${state.pace === 'fast' ? '' : 'secondary'}">Fast</button>
+        <div class="rule"></div>
+        <div class="pace-row">
+          <span>${esc(t('settings.pace'))}<span class="subline">${esc(state.pace)}</span></span>
+          <div class="row">
+            ${btn('Follow', {
+              testid: 'paceFollow',
+              variant: state.pace === 'follow' ? 'primary' : 'secondary',
+              compact: true,
+            })}
+            ${btn('Fast', {
+              testid: 'paceFast',
+              variant: state.pace === 'fast' ? 'primary' : 'secondary',
+              compact: true,
+            })}
+          </div>
         </div>
       </div>
-      <h3>${esc(t('settings.lab'))}</h3>
+      <h3 class="section-title">${esc(t('settings.lab'))}</h3>
       <p class="hint">${esc(t('settings.labIntro'))}</p>
-      <div class="card">
+      <div class="card settings-card">
         ${labSwitch('brokenLayoutSwitch', t('settings.brokenLayout'), t('settings.brokenLayoutHint'), state.labBrokenLayout)}
+        <div class="rule"></div>
         ${labSwitch('flakySyncSwitch', t('settings.flakySync'), t('settings.flakySyncHint'), state.labFlakySync)}
+        <div class="rule"></div>
         ${labSwitch('offlineSwitch', t('settings.offline'), t('settings.offlineHint'), state.labOffline)}
+        <div class="rule"></div>
         ${labSwitch('hostCatalogSwitch', t('settings.hostCatalog'), t('settings.hostCatalogHint'), state.labHostCatalog)}
       </div>
       <p class="hint">${esc(t('settings.labHint'))}</p>
@@ -422,7 +656,10 @@ function settingsView(): string {
               .join('')}</div>`
           : ''
       }
-      <button type="button" class="secondary" data-testid="signOutButton">${esc(t('action.signOut'))}</button>
+      ${btn(t('action.signOut'), {
+        testid: 'signOutButton',
+        variant: 'secondary',
+      })}
     </section>`;
 }
 
@@ -432,10 +669,24 @@ function labSwitch(
   hint: string,
   on: boolean,
 ): string {
-  return `<label class="switch">
+  return `<label class="switch-row">
     <span><strong>${esc(title)}</strong><small>${esc(hint)}</small></span>
-    <input data-testid="${key}" type="checkbox" ${on ? 'checked' : ''} />
+    <input class="switch" data-testid="${key}" type="checkbox" ${on ? 'checked' : ''} />
   </label>`;
+}
+
+function navButtons(badge: string | null): string {
+  return NAV.map((item) => {
+    const selected = state.tab === item.tab;
+    const count =
+      item.key === 'navInbox' && badge
+        ? `<span class="nav-badge">${esc(badge)}</span>`
+        : '';
+    return `<button type="button" class="nav-btn ${selected ? 'active' : ''}" data-testid="${item.key}">
+      <span class="nav-ico">${icon(item.icon, wideNav() ? 18 : 20)}${count}</span>
+      <span>${esc(t(item.label))}</span>
+    </button>`;
+  }).join('');
 }
 
 function shellView(): string {
@@ -446,14 +697,9 @@ function shellView(): string {
     inboxView,
     settingsView,
   ];
-  const wide = window.innerWidth >= 900;
-  const nav = NAV.map(
-    (
-      item,
-    ) => `<button type="button" class="nav-btn ${state.tab === item.tab ? 'active' : ''}" data-testid="${item.key}">
-      ${esc(t(item.label))}${item.key === 'navInbox' && state.inbox.length ? `<span class="badge">${state.inbox.length}</span>` : ''}
-    </button>`,
-  ).join('');
+  const wide = wideNav();
+  const badge = state.inbox.length ? `${state.inbox.length}` : null;
+  const nav = navButtons(badge);
   return `
     <div class="shell">
       <header class="appbar">
@@ -461,18 +707,37 @@ function shellView(): string {
         <div class="appbar-actions">
           ${
             isFannyEnabled()
-              ? `<button type="button" class="secondary" data-testid="breakTheAppButton">${esc(wide ? t('action.breakApp') : t('action.breakAppShort'))}</button>
-                 <button type="button" class="ghost" data-testid="flowsButton">${esc(wide ? t('action.runAutomations') : t('action.runAutomationsShort'))}</button>`
+              ? `${btn(
+                  wide ? t('action.breakApp') : t('action.breakAppShort'),
+                  {
+                    testid: 'breakTheAppButton',
+                    variant: 'secondary',
+                    iconName: 'warning',
+                    compact: true,
+                  },
+                )}
+                 ${btn(
+                   wide
+                     ? t('action.runAutomations')
+                     : t('action.runAutomationsShort'),
+                   {
+                     testid: 'flowsButton',
+                     variant: 'ghost',
+                     iconName: 'play_circle',
+                     compact: true,
+                   },
+                 )}`
               : ''
           }
         </div>
       </header>
       <div class="shell-body ${wide ? 'wide' : ''}">
-        ${wide ? `<nav class="rail">${nav}<p class="signed">${esc(t('common.signedInAs'))} ${DEMO_EMAIL}</p></nav>` : ''}
+        ${wide ? `<nav class="rail">${nav}<p class="signed">${esc(t('common.signedInAs'))} ${DEMO_EMAIL}</p></nav><div class="rail-rule"></div>` : ''}
         <main class="shell-main">${pages[state.tab]!()}</main>
       </div>
       ${wide ? '' : `<nav class="bottom">${nav}</nav>`}
-    </div>`;
+    </div>
+    `;
 }
 
 function jobView(job: Job): string {
@@ -480,56 +745,81 @@ function jobView(job: Job): string {
   const starred = state.starred.has(job.id);
   let body = '';
   if (!load || load.loading) {
-    body = `<p data-testid="jobLoader">${esc(t('job.loading'))}</p>`;
+    body = `<div class="loader" data-testid="jobLoader"><div class="spinner"></div><span>${esc(t('job.loading'))}</span></div>`;
   } else if (load.error) {
-    body = `<div class="card">
-      <h3>${esc(t('job.offline'))}</h3>
+    body = `<div class="page"><div class="empty">${icon('cloud_off', 28)}<strong>${esc(t('job.offline'))}</strong>
       <p data-testid="jobError">${esc(load.error)}</p>
-      <button type="button" data-testid="retryButton">${esc(t('action.retry'))}</button>
-    </div>`;
+      ${btn(t('action.retry'), { testid: 'retryButton', iconName: 'refresh' })}
+    </div></div>`;
   } else {
     const allChecked = load.checked.size === load.checklist.length;
     const overview = `
       <article class="card">
-        <div class="row"><span data-testid="checklistProgress">${load.checked.size} / ${load.checklist.length}</span></div>
+        <div class="card-title"><h3>${esc(t('job.checklist'))}</h3><span class="hint" data-testid="checklistProgress">${load.checked.size} / ${load.checklist.length}</span></div>
         ${load.checklist
           .map(
             (item, index) =>
-              `<p data-testid="checkItem_${index}" class="${load.checked.has(index) ? 'checked' : ''}">${esc(item)}</p>`,
+              `<div class="check-row ${load.checked.has(index) ? 'checked' : ''}">${icon(load.checked.has(index) ? 'check_circle' : 'radio_button_unchecked', 18)}<span data-testid="checkItem_${index}">${esc(item)}</span></div>`,
           )
           .join('')}
-        <div class="row">
-          <button type="button" class="secondary" data-testid="nextStepButton" ${allChecked ? 'disabled' : ''}>Check next step</button>
-          <button type="button" data-testid="completeButton" ${allChecked && !load.completed ? '' : 'disabled'}>${esc(t('action.complete'))}</button>
+        <div class="row" style="margin-top:12px">
+          ${btn('Check next step', {
+            testid: 'nextStepButton',
+            variant: 'secondary',
+            expand: true,
+            disabled: allChecked,
+          })}
+          ${btn(t('action.complete'), {
+            testid: 'completeButton',
+            iconName: 'check_circle',
+            expand: true,
+            disabled: !allChecked || load.completed,
+          })}
         </div>
-        ${load.completed ? `<p data-testid="jobStatus">${esc(t('job.completed'))}</p>` : ''}
+        ${load.completed ? `<p class="job-status" data-testid="jobStatus">${esc(t('job.completed'))}</p>` : ''}
       </article>`;
-    const parts = `<article class="card">${load.parts
+    const parts = `<article class="card"><div class="card-title"><h3>${esc(t('job.parts'))}</h3></div>${load.parts
       .map(
         (part) =>
-          `<div class="part-row"><span>${esc(part)}</span><button type="button" class="ghost" data-order="${esc(part)}">Order</button></div>`,
+          `<div class="part-row"><span>${esc(part)}</span>${btn('Order', { variant: 'ghost', compact: true, extra: `data-order="${esc(part)}"` })}</div>`,
       )
       .join(
         '',
-      )}${load.ordered ? `<p data-testid="orderStatus">Ordered: ${esc(load.ordered)}</p>` : ''}</article>`;
-    const history = `<article class="card">${load.history.map((entry) => `<p>${esc(entry)}</p>`).join('')}</article>`;
+      )}${load.ordered ? `<p class="order-status" data-testid="orderStatus">Ordered: ${esc(load.ordered)}</p>` : ''}</article>`;
+    const history = `<article class="card"><div class="card-title"><h3>${esc(t('job.history'))}</h3></div>${load.history
+      .map(
+        (entry) =>
+          `<div class="history-row"><span class="history-dot"></span><span>${esc(entry)}</span></div>`,
+      )
+      .join('')}</article>`;
     body = `
-      <article class="card"><p data-testid="jobSummary">${esc(load.summary)}</p></article>
-      <div class="row">
-        <button type="button" data-testid="tabOverview" class="${load.tab === 0 ? '' : 'secondary'}">${esc(t('job.overview'))}</button>
-        <button type="button" data-testid="tabParts" class="${load.tab === 1 ? '' : 'secondary'}">${esc(t('job.parts'))}</button>
-        <button type="button" data-testid="tabHistory" class="${load.tab === 2 ? '' : 'secondary'}">${esc(t('job.history'))}</button>
-      </div>
-      ${load.tab === 1 ? parts : load.tab === 2 ? history : overview}
-      <h3>${esc(t('job.photos'))}</h3>
-      <div class="photos" data-testid="photoStrip">${PHOTOS.map((label, index) => `<div class="photo"><strong>${esc(label)}</strong><span>Step ${index + 1}</span></div>`).join('')}</div>`;
+      <section class="page">
+        <article class="card">
+          <div class="chip-row">
+            <span class="chip info">${icon('place', 12)}${esc(job.subtitle)}</span>
+            ${load.completed ? `<span class="chip positive">${icon('check_circle', 12)}${esc(t('job.completed'))}</span>` : ''}
+          </div>
+          <p data-testid="jobSummary" style="margin-top:8px">${esc(load.summary)}</p>
+        </article>
+        <div class="segmented">
+          <button type="button" data-testid="tabOverview" class="${load.tab === 0 ? 'active' : ''}">${esc(t('job.overview'))}</button>
+          <button type="button" data-testid="tabParts" class="${load.tab === 1 ? 'active' : ''}">${esc(t('job.parts'))}</button>
+          <button type="button" data-testid="tabHistory" class="${load.tab === 2 ? 'active' : ''}">${esc(t('job.history'))}</button>
+        </div>
+        ${load.tab === 1 ? parts : load.tab === 2 ? history : overview}
+        <h3 class="section-title">${esc(t('job.photos'))}</h3>
+        <div class="photos" data-testid="photoStrip">${PHOTOS.map(
+          ([glyph, label], index) =>
+            `<div class="photo">${icon(glyph, 22)}<strong>${esc(label)}</strong><span>Step ${index + 1}</span></div>`,
+        ).join('')}</div>
+      </section>`;
   }
   return `
-    <div class="shell">
+    <div class="shell detail slide-in">
       <header class="appbar">
-        <button type="button" class="ghost" data-back>←</button>
-        <strong data-testid="jobTitle">${esc(job.title)}</strong>
-        <button type="button" class="icon" data-testid="starButton" data-icon="${starred ? 'starFilled' : 'star'}" aria-label="${esc(t('action.star'))}">${starred ? '★' : '☆'}</button>
+        <button type="button" class="icon-btn" data-back aria-label="Back">${icon('arrow_back', 20)}</button>
+        <strong class="detail-title" data-testid="jobTitle">${esc(job.title)}</strong>
+        <button type="button" class="icon-btn ${starred ? 'selected' : ''}" data-testid="starButton" data-icon="${starred ? 'starFilled' : 'star'}" aria-label="${esc(t('action.star'))}">${icon(starred ? 'star_filled' : 'star_border', 20)}</button>
       </header>
       <main class="shell-main">${body}</main>
     </div>`;
@@ -537,50 +827,85 @@ function jobView(job: Job): string {
 
 function siteView(): string {
   return `
-    <div class="shell">
+    <div class="shell detail slide-in">
       <header class="appbar">
-        <button type="button" class="ghost" data-back>←</button>
-        <strong data-testid="siteTitle">${esc(t('site.title'))}</strong>
+        <button type="button" class="icon-btn" data-back aria-label="Back">${icon('arrow_back', 20)}</button>
+        <strong class="detail-title" data-testid="siteTitle">${esc(t('site.title'))}</strong>
       </header>
       <main class="shell-main">
-        <article class="card form">
-          <label>${esc(t('field.contactName'))}
-            <input data-testid="contactNameField" />
-          </label>
-          <button type="button" data-testid="addContactButton">${esc(t('action.addContact'))}</button>
-        </article>
-        <div class="card list">
-          ${
-            state.contacts.length === 0
-              ? `<p>${esc(t('site.noContacts'))}</p>`
-              : state.contacts
-                  .map((contact) => {
-                    const slug = contact.name
-                      .toLowerCase()
-                      .replace(/\s+/g, '_');
-                    return `<div class="contact" data-testid="contactRow_${slug}">
-                      <span data-testid="contactName_${slug}">${esc(contact.name)}</span>
-                      ${contact.isLead ? `<span data-testid="leadBadge_${slug}">${esc(t('site.lead'))}</span>` : ''}
+        <section class="page site-page">
+          <article class="card form">
+            <div class="card-title"><h3>${esc(t('action.addContact'))}</h3></div>
+            ${field({
+              testid: 'contactNameField',
+              label: t('field.contactName'),
+            })}
+            ${btn(t('action.addContact'), {
+              testid: 'addContactButton',
+              iconName: 'add',
+              expand: true,
+            })}
+          </article>
+          <div class="card list">
+            ${
+              state.contacts.length === 0
+                ? `<div class="empty">${icon('place', 28)}<strong>${esc(t('site.noContacts'))}</strong></div>`
+                : state.contacts
+                    .map((contact) => {
+                      const slug = contact.name
+                        .toLowerCase()
+                        .replace(/\s+/g, '_');
+                      const initial = contact.name.trim()
+                        ? contact.name.trim()[0]!.toUpperCase()
+                        : '?';
+                      return `<div class="contact" data-testid="contactRow_${slug}">
+                      <span class="avatar">${esc(initial)}</span>
+                      <span class="contact-name" data-testid="contactName_${slug}">${esc(contact.name)}</span>
+                      ${contact.isLead ? `<span class="lead-badge" data-testid="leadBadge_${slug}">${esc(t('site.lead'))}</span>` : ''}
                     </div>`;
-                  })
-                  .join('')
-          }
-        </div>
+                    })
+                    .join('')
+            }
+          </div>
+        </section>
       </main>
     </div>`;
 }
 
 function breakSheet(): string {
   if (!state.breakOpen) return '';
-  return `<div class="sheet-backdrop">
+  const phone = window.innerWidth < 600;
+  const faultOn =
+    state.labBrokenLayout || state.labFlakySync || state.labOffline;
+  const fault = (
+    key: string,
+    title: string,
+    hint: string,
+    glyph: string,
+  ) => `<button type="button" class="fault" data-testid="${key}">
+      <span class="fault-ico">${icon(glyph, 18)}</span>
+      <span class="fault-copy"><strong>${esc(title)}</strong><span>${esc(hint)}</span></span>
+      ${icon('play_arrow', 20)}
+    </button>`;
+  return `<div class="sheet-backdrop ${phone ? 'sheet-mode' : 'dialog-mode'}" data-close-break>
     <div class="sheet" data-testid="breakTheAppSheet" role="dialog">
-      <h2>${esc(t('break.title'))}</h2>
-      <p>${esc(t('break.subtitle'))}</p>
-      <button type="button" data-testid="breakFaultBrokenLayout">${esc(t('break.brokenLayout'))}</button>
-      <button type="button" data-testid="breakFaultFlakySync">${esc(t('break.flakySync'))}</button>
-      <button type="button" data-testid="breakFaultOffline">${esc(t('break.offline'))}</button>
-      <button type="button" class="secondary" data-testid="breakLabReset">${esc(t('break.reset'))}</button>
-      <button type="button" class="ghost" data-close-break>Close</button>
+      ${phone ? '<div class="drag-handle"></div>' : ''}
+      <h2 style="font-size:15px">${esc(t('break.title'))}</h2>
+      <p class="hint">${esc(t('break.subtitle'))}</p>
+      ${fault('breakFaultBrokenLayout', t('break.brokenLayout'), t('break.brokenLayoutHint'), 'warning')}
+      ${fault('breakFaultFlakySync', t('break.flakySync'), t('break.flakySyncHint'), 'refresh')}
+      ${fault('breakFaultOffline', t('break.offline'), t('break.offlineHint'), 'cloud_off')}
+      ${
+        faultOn
+          ? btn(t('break.reset'), {
+              testid: 'breakLabReset',
+              variant: 'secondary',
+              compact: true,
+              expand: true,
+            })
+          : ''
+      }
+      <p class="break-footer">${esc(t('break.footer'))}</p>
     </div>
   </div>`;
 }
@@ -590,6 +915,16 @@ let dialogHtml = '';
 function render(): void {
   if (!rootEl) return;
   applyChrome();
+  if (state.resetTick !== seenResetTick) {
+    seenResetTick = state.resetTick;
+    loginEmail = '';
+    loginPassword = '';
+    loginError = '';
+    draggingId = null;
+    dragArmed = false;
+    suppressJobClick = false;
+    window.clearTimeout(dragTimer);
+  }
   if (!state.signedIn) {
     loginBusy = false;
   }
@@ -604,7 +939,11 @@ function render(): void {
     html = job ? jobView(job) : shellView();
   } else if (route.name === 'site') html = siteView();
   else html = shellView();
-  rootEl.innerHTML = html + breakSheet() + dialogHtml;
+  const launchPill = launchBusy
+    ? `<div class="launch-pill" data-testid="demoLaunchBusy">${icon('auto_awesome', 16)}<span>${esc(t('demo.starting'))}</span></div>`
+    : '';
+  rootEl.innerHTML =
+    html + demoCardHtml() + launchPill + breakSheet() + dialogHtml;
   bind();
 }
 
@@ -612,12 +951,33 @@ function DEFAULT_FALLBACK(id: string): Job | undefined {
   return { id, title: id, subtitle: '', dueInDays: 0, priority: 'normal' };
 }
 
+function captureLogin(): void {
+  const email = rootEl?.querySelector(
+    '[data-testid="emailField"]',
+  ) as HTMLInputElement | null;
+  const password = rootEl?.querySelector(
+    '[data-testid="passwordField"]',
+  ) as HTMLInputElement | null;
+  if (email) loginEmail = email.value;
+  if (password) loginPassword = password.value;
+}
+
 function bind(): void {
   if (!rootEl) return;
   const $ = (key: string) =>
     rootEl!.querySelector(`[data-testid="${key}"]`) as HTMLElement | null;
 
+  const email = $('emailField') as HTMLInputElement | null;
+  email?.addEventListener('input', () => {
+    loginEmail = email.value;
+  });
+  const password = $('passwordField') as HTMLInputElement | null;
+  password?.addEventListener('input', () => {
+    loginPassword = password.value;
+  });
+
   $('signInButton')?.addEventListener('click', () => {
+    captureLogin();
     void signIn();
   });
   $('demoStartDismiss')?.addEventListener('click', () => {
@@ -625,6 +985,7 @@ function bind(): void {
     notify();
   });
   $('demoStartWatch')?.addEventListener('click', () => {
+    launchBusy = true;
     state.demoAvailable = false;
     notify();
     watchHandler?.();
@@ -632,7 +993,7 @@ function bind(): void {
   $('demoStartAllFlows')?.addEventListener('click', () => {
     state.demoAvailable = false;
     notify();
-    runAllHandler?.();
+    runnerHandler?.();
   });
   $('demoStartBreak')?.addEventListener('click', () => {
     state.demoAvailable = false;
@@ -643,15 +1004,19 @@ function bind(): void {
     state.breakOpen = true;
     notify();
   });
-  $('flowsButton')?.addEventListener('click', () => runAllHandler?.());
-  rootEl.querySelector('[data-close-break]')?.addEventListener('click', () => {
-    state.breakOpen = false;
-    notify();
-  });
+  $('flowsButton')?.addEventListener('click', () => runnerHandler?.());
+  rootEl
+    .querySelector('[data-close-break]')
+    ?.addEventListener('click', (event) => {
+      if (event.target !== event.currentTarget) return;
+      state.breakOpen = false;
+      notify();
+    });
   $('breakLabReset')?.addEventListener('click', () => {
     state.labBrokenLayout = false;
     state.labFlakySync = false;
     state.labOffline = false;
+    state.breakOpen = false;
     notify();
   });
   const arm = (
@@ -685,6 +1050,11 @@ function bind(): void {
   search?.addEventListener('input', () => {
     state.search = search.value;
     notify();
+    const again = rootEl?.querySelector(
+      '[data-testid="searchField"]',
+    ) as HTMLInputElement | null;
+    again?.focus();
+    again?.setSelectionRange(state.search.length, state.search.length);
   });
   $('siteButton')?.addEventListener('click', () => openSite());
   const siteField = $('siteField') as HTMLSelectElement | null;
@@ -699,11 +1069,13 @@ function bind(): void {
     if (state.done.length === 0) return;
     const noteText = state.note.trim();
     const headline = noteText || state.done[0]!.title;
-    dialogHtml = `<div class="sheet-backdrop"><div class="sheet" role="dialog">
-      <h2>${esc(t('board.confirmTitle'))}</h2>
+    dialogHtml = `<div class="sheet-backdrop dialog-mode"><div class="sheet" role="dialog">
+      <h2 style="font-size:15px">${esc(t('board.confirmTitle'))}</h2>
       <p>Finish “${esc(headline)}” at ${esc(state.site)} with ${state.done.length} job${state.done.length === 1 ? '' : 's'}?</p>
-      <button type="button" class="secondary" data-dialog-button="secondary">${esc(t('action.cancel'))}</button>
-      <button type="button" data-dialog-button="primary">${esc(t('action.confirm'))}</button>
+      <div class="row">
+        <button type="button" class="btn secondary" data-dialog-button="secondary">${esc(t('action.cancel'))}</button>
+        <button type="button" class="btn" data-dialog-button="primary">${esc(t('action.confirm'))}</button>
+      </div>
     </div></div>`;
     notify();
     queueMicrotask(() => {
@@ -725,8 +1097,10 @@ function bind(): void {
 
   for (const row of rootEl.querySelectorAll<HTMLElement>('.job-row')) {
     row.addEventListener('click', () => {
-      if (suppressJobClick) {
+      if (suppressJobClick || dragArmed) {
         suppressJobClick = false;
+        dragArmed = false;
+        draggingId = null;
         return;
       }
       const job = [...state.catalog, ...state.done].find(
@@ -737,29 +1111,9 @@ function bind(): void {
     row.addEventListener('dblclick', () => {
       if (row.dataset.job) toggleStar(row.dataset.job);
     });
-    row.addEventListener('pointerdown', () => {
-      draggingId = row.dataset.job ?? null;
-    });
-    row.addEventListener('dragstart', (event) => {
-      draggingId = row.dataset.job ?? null;
-      event.dataTransfer?.setData('text/plain', draggingId ?? '');
-    });
+    if (row.dataset.draggable === 'true') bindJobDrag(row);
   }
-  const doneLane = $('laneDone');
-  const drop = (jobId: string | null) => {
-    const job = state.catalog.find((item) => item.id === jobId);
-    if (job) {
-      suppressJobClick = true;
-      markDone(job);
-    }
-    draggingId = null;
-  };
-  doneLane?.addEventListener('pointerup', () => drop(draggingId));
-  doneLane?.addEventListener('dragover', (event) => event.preventDefault());
-  doneLane?.addEventListener('drop', (event) => {
-    event.preventDefault();
-    drop(event.dataTransfer?.getData('text/plain') || draggingId);
-  });
+  bindLaneDrop($('laneDone'));
 
   $('refreshButton')?.addEventListener('click', () => {
     void (async () => {
@@ -851,10 +1205,14 @@ function bind(): void {
   for (const button of rootEl.querySelectorAll<HTMLElement>(
     '[aria-label="archiveMessage"]',
   )) {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
       const id = button.dataset.testid?.replace('archiveRow_', '');
       if (id) archiveMessage(id);
     });
+  }
+  for (const row of rootEl.querySelectorAll<HTMLElement>('.inbox-row')) {
+    bindInboxSwipe(row);
   }
 
   rootEl
@@ -946,6 +1304,78 @@ function bind(): void {
   }
 }
 
+function bindJobDrag(row: HTMLElement): void {
+  row.addEventListener('pointerdown', (event) => {
+    if (event.button != null && event.button !== 0) return;
+    draggingId = row.dataset.job ?? null;
+    dragArmed = false;
+    window.clearTimeout(dragTimer);
+    dragTimer = window.setTimeout(() => {
+      dragArmed = true;
+      row.classList.add('dragging');
+    }, 250);
+  });
+  const clear = () => {
+    window.clearTimeout(dragTimer);
+    row.classList.remove('dragging');
+  };
+  row.addEventListener('pointerup', clear);
+  row.addEventListener('pointercancel', () => {
+    clear();
+    draggingId = null;
+    dragArmed = false;
+  });
+}
+
+function bindLaneDrop(lane: HTMLElement | null): void {
+  if (!lane) return;
+  const drop = () => {
+    if (!dragArmed || !draggingId) {
+      draggingId = null;
+      dragArmed = false;
+      return;
+    }
+    const job = state.catalog.find((item) => item.id === draggingId);
+    draggingId = null;
+    dragArmed = false;
+    if (job) {
+      suppressJobClick = true;
+      markDone(job);
+    }
+  };
+  lane.addEventListener('pointerup', drop);
+  lane.addEventListener('pointerenter', () => {
+    if (dragArmed) lane.classList.add('drop-hover');
+  });
+  lane.addEventListener('pointerleave', () => {
+    lane.classList.remove('drop-hover');
+  });
+}
+
+function bindInboxSwipe(row: HTMLElement): void {
+  let startX = 0;
+  let startY = 0;
+  let tracking = false;
+  row.addEventListener('pointerdown', (event) => {
+    startX = event.clientX;
+    startY = event.clientY;
+    tracking = true;
+  });
+  row.addEventListener('pointerup', (event) => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (dx < -72 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      const id = row.dataset.testid?.replace('inboxRow_', '');
+      if (id) archiveMessage(id);
+    }
+  });
+  row.addEventListener('pointercancel', () => {
+    tracking = false;
+  });
+}
+
 function bindLab(key: string, set: (on: boolean) => void): void {
   const input = rootEl?.querySelector(
     `[data-testid="${key}"]`,
@@ -957,16 +1387,8 @@ function bindLab(key: string, set: (on: boolean) => void): void {
 }
 
 async function signIn(): Promise<void> {
-  const email = (
-    rootEl?.querySelector(
-      '[data-testid="emailField"]',
-    ) as HTMLInputElement | null
-  )?.value.trim();
-  const password = (
-    rootEl?.querySelector(
-      '[data-testid="passwordField"]',
-    ) as HTMLInputElement | null
-  )?.value;
+  const email = loginEmail.trim();
+  const password = loginPassword;
   if (!email || !password) {
     loginError = 'Enter your email and password.';
     notify();
@@ -995,5 +1417,8 @@ export function mountApp(root: HTMLElement): void {
   window.addEventListener('popstate', () => {
     if (state.route.name === 'job' || state.route.name === 'site') goShell();
   });
+  const relayout = () => notify();
+  window.addEventListener('resize', relayout);
+  window.addEventListener('orientationchange', relayout);
   render();
 }
