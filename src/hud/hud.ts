@@ -241,10 +241,15 @@ function findTarget(step: FannyStep, doc: Document): Element | undefined {
     typeof step.extensions?.web?.selector === 'string'
       ? step.extensions.web.selector
       : undefined;
+  const role =
+    !selector && typeof step.extensions?.web?.role === 'string'
+      ? step.extensions.web.role
+      : undefined;
   try {
     const found = findElements(params, {
       root: doc,
       selector,
+      role,
       requireVisible: false,
     });
     return found.picked;

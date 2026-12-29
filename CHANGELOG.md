@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- DOM driver: `extensions.web.role` finds an element by ARIA role and
+  accessible name. `extensions.web.selector` still wins when both are set
 - Reports: `toJsonReport`, `toJunitReport`, and `exportToPlaywright` for a
   run result or a Format 1.0 flow
 - Docs: [doc/reports.md](./doc/reports.md)
