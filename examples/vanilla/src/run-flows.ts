@@ -1,15 +1,16 @@
 import {
   createHud,
   createRunner,
-  loadCatalog,
   type FannyHud,
   type FlowRunResult,
   type PaceTimings,
   type UiFlowPace,
 } from '../../../src/index.js';
-import { mountApp } from './app.js';
+import { resolveL10n } from './app.js';
+import { fieldDeskCatalog, runAllFlows } from './catalog.js';
 import { isDemoBuild } from './fanny-flag.js';
-import catalogJson from '../flows/catalog.json';
+import { registerFieldDeskActions } from './handlers.js';
+import { resetToHome, state } from './state.js';
 
 export type ExampleRunReport = {
   results: FlowRunResult[];
@@ -27,17 +28,15 @@ const E2E_PACE_TIMINGS: Partial<PaceTimings> = {
 };
 
 function shortTimings(): Partial<PaceTimings> | undefined {
-  // Only the Vite example (e2e) needs short follow/demo delays.
   if (isDemoBuild()) return undefined;
   return E2E_PACE_TIMINGS;
 }
 
 function exampleHud(): FannyHud {
   if (!hud) {
-    const demo = isDemoBuild();
     hud = createHud({
       enabled: true,
-      pace: demo ? 'demo' : 'fast',
+      pace: state.pace,
       paceControl: true,
       paceTimings: shortTimings(),
     });
@@ -45,43 +44,50 @@ function exampleHud(): FannyHud {
   return hud;
 }
 
-/** Pause the example HUD before or during a sample run. */
 export function pauseExampleHud(): void {
   exampleHud().pause();
 }
 
-/** Set the example HUD pace (Follow / Fast / Demo). */
 export function setExamplePace(pace: UiFlowPace): void {
+  state.pace = pace;
   exampleHud().setPace(pace);
 }
 
-/** Run every sample flow from a fresh login screen. */
-export async function runSampleFlows(): Promise<ExampleRunReport> {
-  const root = document.getElementById('app');
-  if (!root) throw new Error('Missing #app');
-  const { catalog } = loadCatalog(catalogJson);
+async function runFlows(ids: string[]): Promise<ExampleRunReport> {
   const overlay = exampleHud();
+  overlay.setPace(state.pace);
+  const catalog = fieldDeskCatalog();
   const runner = createRunner({
     enabled: true,
     catalog,
     pace: () => overlay.pace,
-    // Fast keeps zero delays; follow/demo use short e2e overrides when set.
     paceTimings: shortTimings(),
     paceGate: (signal) => overlay.waitPaceGate(signal),
-    dom: true,
+    dom: { resolveL10n },
     hooks: overlay.hooks,
   });
-  // One `run()` session so Stop aborts the whole batch, not only the
-  // current flow. Demo pace + demoLoop (when set) can restart the batch.
+  registerFieldDeskActions(runner, {
+    setPace: setExamplePace,
+    resetToHome,
+  });
   return overlay.run(async (signal) => {
     const results: FlowRunResult[] = [];
-    for (const flow of catalog.flows) {
+    for (const id of ids) {
       if (signal.aborted) break;
-      mountApp(root);
-      const result = await runner.runFlow(flow.id, { catalog, signal });
+      resetToHome();
+      const result = await runner.runFlow(id, { catalog, signal });
       results.push(result);
       if (signal.aborted || result.status === 'cancelled') break;
     }
     return { results };
   });
+}
+
+export async function runSampleFlows(): Promise<ExampleRunReport> {
+  const catalog = fieldDeskCatalog();
+  return runFlows(runAllFlows(catalog).map((flow) => flow.id));
+}
+
+export async function runOneFlow(flowId: string): Promise<ExampleRunReport> {
+  return runFlows([flowId]);
 }

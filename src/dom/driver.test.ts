@@ -176,7 +176,7 @@ describe('DOM finders', () => {
               id: 'tap',
               name: 'Tap',
               action: 'ui.tap',
-              params: { key: 'save' },
+              params: { type: 'AppButton' },
             },
           ],
         },
@@ -185,7 +185,43 @@ describe('DOM finders', () => {
     const result = await runner.runFlow('main', { catalog });
     expect(result.status).toBe('fail');
     expect(result.error).toMatch(/unsupported/i);
-    expect(result.error).toMatch(/key/);
+    expect(result.error).toMatch(/type/);
+    expect(result.steps[0]!.result.status).toBe('unsupported');
+  });
+
+  it('finds a control by Flutter key on data-testid', () => {
+    document.body.innerHTML = `<button data-testid="save">Save</button>`;
+    const found = findElements(
+      { key: 'save' },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    expect(found.picked?.textContent).toBe('Save');
+  });
+
+  it('scopes a finder with withinKey', () => {
+    document.body.innerHTML = `
+      <div data-testid="laneOpen"><button data-testid="jobBoiler">Boiler</button></div>
+      <div data-testid="laneDone"></div>
+    `;
+    const found = findElements(
+      { key: 'jobBoiler', withinKey: 'laneOpen' },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    expect(found.picked?.textContent).toBe('Boiler');
+    const missed = findElements(
+      { key: 'jobBoiler', withinKey: 'laneDone' },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    expect(missed.matches).toEqual([]);
+  });
+
+  it('finds a control by data-icon', () => {
+    document.body.innerHTML = `<button data-icon="star" aria-label="Star">★</button>`;
+    const found = findElements(
+      { icon: 'star' },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    expect(found.picked?.getAttribute('data-icon')).toBe('star');
   });
 });
 
@@ -492,6 +528,75 @@ describe('DOM actions', () => {
     const result = await runner.runFlow('main', { catalog });
     expect(result.status).toBe('pass');
     expect(input.value).toBe('typed-value');
+  });
+
+  it('selects a native option by visible text', async () => {
+    document.body.innerHTML = `
+      <select data-testid="siteField">
+        <option>Oak St</option>
+        <option>Mill Lane</option>
+      </select>
+    `;
+    const select = document.querySelector('select')!;
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'pick',
+              name: 'Pick',
+              action: 'ui.selectOption',
+              params: { key: 'siteField', text: 'Mill Lane' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(select.value).toBe('Mill Lane');
+  });
+
+  it('confirms an open dialog with the primary button', async () => {
+    document.body.innerHTML = `
+      <div role="dialog">
+        <button data-dialog-button="secondary">Cancel</button>
+        <button data-dialog-button="primary">Confirm</button>
+      </div>
+    `;
+    let confirmed = false;
+    document
+      .querySelector('[data-dialog-button="primary"]')!
+      .addEventListener('click', () => {
+        confirmed = true;
+      });
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'confirm',
+              name: 'Confirm',
+              action: 'ui.confirmDialog',
+              params: {
+                dialogType: 'AppDialog',
+                primaryType: 'AppPrimaryButton',
+                button: 'primary',
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(confirmed).toBe(true);
   });
 
   it('returns unsupported when ui.screenshot has no host capture', async () => {

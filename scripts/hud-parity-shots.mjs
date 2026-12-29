@@ -178,7 +178,7 @@ async function captureWeb(browser, viewport, prefix, useWebkitDevice) {
     window.fannyExample.setPace('follow');
     window.fannyExample.pause();
   });
-  const pending = page.evaluate(() => window.fannyExample.runAll());
+  const pending = page.evaluate(() => window.fannyExample.runFlow('smoke'));
   await page.waitForSelector('[data-fanny-hud]', { state: 'visible' });
   await page.waitForTimeout(300);
   const pausedPath = path.join(outDir, `${prefix}-web-paused.png`);
@@ -199,13 +199,13 @@ async function captureWeb(browser, viewport, prefix, useWebkitDevice) {
       const root = host && host.shadowRoot;
       if (!root) return false;
       const box = root.querySelector('[data-hud-highlight]');
-      const email = document.querySelector('[data-testid="email"]');
+      const email = document.querySelector('[data-testid="emailField"]');
       if (!box || box.hasAttribute('hidden') || !email) return false;
       const text = root.textContent || '';
       if (!/Email/i.test(text)) return false;
       const br = box.getBoundingClientRect();
       const er = email.getBoundingClientRect();
-      const form = document.querySelector('[data-testid="login-form"]');
+      const form = document.querySelector('.login');
       const fr = form ? form.getBoundingClientRect() : null;
       // Ring should track the input, not stretch to the form bounds.
       if (fr && br.height > fr.height * 0.7) return false;

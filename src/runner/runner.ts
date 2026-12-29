@@ -791,11 +791,15 @@ async function runFlowInternal(args: {
         };
       }
       const message = error instanceof Error ? error.message : String(error);
+      const unsupported =
+        error instanceof Error &&
+        'status' in error &&
+        (error as { status?: unknown }).status === 'unsupported';
       await store(
         step,
         index,
         {
-          result: {},
+          result: unsupported ? { status: 'unsupported' } : {},
           extracted: {},
           resolvedParams,
           outcome: 'failed',

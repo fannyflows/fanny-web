@@ -26,12 +26,14 @@ All listed constraints must hold (AND).
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `extensions.web.selector` | CSS selector. When present, it wins over other finders.                                                                            |
 | `extensions.web.role`     | ARIA role, implicit or explicit. Combined with `label` as the accessible name. Ignored when a selector is present.                 |
-| `identifier`              | Exact match on `data-testid` (override with `testIdAttribute`).                                                                    |
+| `identifier` / `key`      | Exact match on `data-testid` (override with `testIdAttribute`). Flutter catalogs that use `key` run unchanged.                     |
+| `withinKey`               | Search descendants of the element with that `data-testid`.                                                                         |
+| `icon`                    | Match `data-icon` on the element or a descendant.                                                                                  |
 | `text`                    | Substring of visible text, or whole string when `exactText` is true.                                                               |
 | `label`                   | `aria-label`, labelled-by, associated `<label>`, `title`, or image `alt`. With `extensions.web.role`, this is the accessible name. |
 | `visible` / `enabled`     | Visible means rendered, non-zero size, and not hidden. Enabled keeps enabled matches.                                              |
 | Open shadow roots         | Traversed for selectors, identifiers, and text.                                                                                    |
-| Flutter-only keys         | `key`, `type`, `icon`, `withinKey`, `withinType`, `scopeType` fail with status `unsupported`.                                      |
+| Flutter-only keys         | `type`, `withinType`, `scopeType` fail with status `unsupported`.                                                                  |
 
 Waits poll until the finder matches or `timeoutSeconds` elapses (driver
 default 15s). Fractional seconds are allowed. Polling honours the step
@@ -51,9 +53,11 @@ deadline and `AbortSignal`.
 | `ui.confirm` / `ui.ask`                    | Host hooks, else `window.confirm` / `window.prompt`. No step deadline.                                                      |
 | `ui.screenshot`                            | Host `captureScreenshot`, otherwise status `unsupported`.                                                                   |
 | `ui.auditA11y`                             | Labels, image `alt`, optional minimum target size. Contrast needs pixels and is skipped.                                    |
-
-Flutter-specific actions (`ui.selectOption`, `ui.drag`, …) fail as
-`unsupported`.
+| `ui.selectOption`                          | Choose a native `<select>` option by visible text or value.                                                                 |
+| `ui.confirmDialog`                         | Click the primary or secondary button in a visible `[role="dialog"]`.                                                       |
+| `ui.drag`                                  | Drag `fromKey` onto `toKey` with pointer events.                                                                            |
+| `ui.assertAbove`                           | Fail unless `key` sits above `thanKey`.                                                                                     |
+| `ui.auditScreen`                           | Report `overflowCount` from document and element horizontal overflow.                                                       |
 
 `when.visible` / `when.notVisible` and `repeat.whileVisible` use the same
 finder engine.

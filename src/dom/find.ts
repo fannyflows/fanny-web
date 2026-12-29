@@ -117,12 +117,28 @@ function keepDeepest(matches: Element[]): Element[] {
   );
 }
 
+function identifierOf(params: Record<string, unknown>): string | undefined {
+  return asString(params.identifier) ?? asString(params.key);
+}
+
+function iconMatches(el: Element, icon: string): boolean {
+  if (el.getAttribute('data-icon') === icon) return true;
+  return Boolean(el.querySelector(`[data-icon="${cssEscape(icon)}"]`));
+}
+
+function cssEscape(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
 function hasFinderConstraint(params: Record<string, unknown>): boolean {
   return (
     params.text != null ||
     params.textRegex != null ||
     params.label != null ||
     params.identifier != null ||
+    params.key != null ||
+    params.icon != null ||
+    params.withinKey != null ||
     params.l10n != null ||
     params.checked != null ||
     params.selected != null ||
@@ -165,11 +181,13 @@ function elementMatches(
   if (options.role && !options.selector && !roleMatches(el, options.role)) {
     return false;
   }
-  const identifier = asString(params.identifier);
+  const identifier = identifierOf(params);
   if (identifier != null) {
     const attr = options.testIdAttribute ?? DEFAULT_TEST_ID_ATTRIBUTE;
     if (el.getAttribute(attr) !== identifier) return false;
   }
+  const icon = asString(params.icon);
+  if (icon != null && !iconMatches(el, icon)) return false;
   const checked = asBool(params.checked);
   if (checked != null) {
     if (checkedState(el) !== checked) return false;
@@ -240,12 +258,24 @@ export function findElements(
     params.enabled === true ||
     Boolean(options.role)
   ) {
-    const identifier = asString(params.identifier);
+    const identifier = identifierOf(params);
     const attr = options.testIdAttribute ?? DEFAULT_TEST_ID_ATTRIBUTE;
+    const withinKey = asString(params.withinKey);
+    let root: ParentNode = options.root;
+    if (withinKey) {
+      const scope = queryAllDeep(
+        options.root,
+        attributeSelector(attr, withinKey),
+      )[0];
+      if (!scope) {
+        return { matches: [], picked: undefined };
+      }
+      root = scope;
+    }
     const pool =
       identifier != null
-        ? queryAllDeep(options.root, attributeSelector(attr, identifier))
-        : allElements(options.root);
+        ? queryAllDeep(root, attributeSelector(attr, identifier))
+        : allElements(root);
 
     const textNeedle = asString(params.text);
     const pattern = asString(params.textRegex);
@@ -300,6 +330,9 @@ export function describeFinder(
   if (selector) parts.push(`selector=${selector}`);
   else if (role) parts.push(`role=${role}`);
   if (params.identifier != null) parts.push(`identifier=${params.identifier}`);
+  if (params.key != null) parts.push(`key=${params.key}`);
+  if (params.withinKey != null) parts.push(`withinKey=${params.withinKey}`);
+  if (params.icon != null) parts.push(`icon=${params.icon}`);
   if (params.text != null) parts.push(`text=${params.text}`);
   if (params.label != null) parts.push(`label=${params.label}`);
   if (params.l10n != null) parts.push(`l10n=${params.l10n}`);
