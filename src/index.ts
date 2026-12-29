@@ -88,6 +88,7 @@ export type { FannyRunner } from './runner/runner.js';
 
 export { createHud } from './hud/hud.js';
 export type { CreateHudOptions, FannyHud } from './hud/hud.js';
+export type { HudRecorder, RecordedStep } from './hud/recorder.js';
 
 export { createDomDriver, HUMAN_GATED_UI_ACTIONS } from './dom/driver.js';
 export type { CreatedDomDriver } from './dom/driver.js';

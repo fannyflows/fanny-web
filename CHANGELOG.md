@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- HUD recorder: Record turns clicks and typing into Format 1.0 steps, shows
+  the catalog for copy or download, masks password values, and can suggest
+  `ui.waitFor` steps for elements that appeared
 - DOM driver: `extensions.web.role` finds an element by ARIA role and
   accessible name. `extensions.web.selector` still wins when both are set
 - Reports: `toJsonReport`, `toJunitReport`, and `exportToPlaywright` for a
