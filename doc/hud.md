@@ -81,7 +81,9 @@ The controls are native buttons with Material-style icon glyphs matching
 Flutter. They respond to pointer and click input, including touch on iOS
 Safari, and can be reached with the keyboard. The HUD docks at the bottom
 (above the safe area) on every width and adds bottom padding on the page so
-content is not covered.
+content is not covered. Opening the steps list or Tools keeps that bar
+where it is; the panel grows upward, stays inside the visible viewport
+(including mobile browser chrome), and scrolls if the list is long.
 
 ## Recorder
 
