@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- HUD: after a run, show a Finished summary with each flow’s status and step
+  counts; on narrow screens reserve page padding and collapse the summary
+  behind Details so page content stays visible
+- Docs: [doc/hud.md](./doc/hud.md), [doc/example.md](./doc/example.md)
 - HUD: touch-friendly controls, a Close control after a run, top docking on
   narrow viewports with safe-area insets, and sample runs that stop the whole
   batch from one `run()` session
