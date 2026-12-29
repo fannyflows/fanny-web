@@ -2,8 +2,10 @@ import { findElements } from '../dom/find.js';
 import { PASSWORD_MASK } from '../dom/visible.js';
 import type {
   FlowEndEvent,
+  FlowRunStatus,
   RunnerHooks,
   StepEndEvent,
+  StepOutcome,
   StepStartEvent,
   StepRunResult,
 } from '../runner/types.js';
@@ -12,6 +14,7 @@ import { createHudRecorder, type HudRecorder } from './recorder.js';
 
 const HOST_ATTR = 'data-fanny-hud';
 const NARROW_QUERY = '(max-width: 480px)';
+const PAGE_INSET_PROP = 'padding-top';
 
 export type CreateHudOptions = {
   /** Feature flag. When false, the HUD is not mounted. */
@@ -38,6 +41,14 @@ export type FannyHud = {
 
 type GateWaiter = {
   resolve: () => void;
+};
+
+type OutcomeCounts = Record<StepOutcome, number>;
+
+type FlowSummary = {
+  name: string;
+  status: FlowRunStatus;
+  counts: OutcomeCounts;
 };
 
 /**
@@ -72,12 +83,34 @@ export function createHud(options: CreateHudOptions): FannyHud {
   let waiter: GateWaiter | undefined;
   let highlightTarget: Element | undefined;
   let results: StepRunResult[] = [];
+  let flowSummaries: FlowSummary[] = [];
+  let expanded = true;
 
   const render = (): void => {
-    ui.flow.textContent = ui.flow.dataset.name || '—';
-    ui.action.textContent = ui.action.dataset.value || '—';
-    ui.status.textContent = statusLabel();
-    ui.results.replaceChildren(...results.map((step) => resultRow(doc, step)));
+    const showingSummary = !running && flowSummaries.length > 0;
+    const narrow = isNarrow(doc);
+    if (showingSummary) {
+      ui.flow.textContent = 'Finished';
+      ui.action.textContent =
+        flowSummaries.length === 1 ? '1 flow' : `${flowSummaries.length} flows`;
+      ui.status.textContent = batchStatus(flowSummaries);
+      ui.results.replaceChildren(
+        ...flowSummaries.map((summary) => summaryRow(doc, summary)),
+      );
+      const showDetails = !narrow || expanded;
+      ui.results.hidden = !showDetails;
+      ui.details.hidden = !narrow;
+      ui.details.textContent = expanded ? 'Hide' : 'Details';
+    } else {
+      ui.flow.textContent = ui.flow.dataset.name || '—';
+      ui.action.textContent = ui.action.dataset.value || '—';
+      ui.status.textContent = statusLabel();
+      ui.results.hidden = false;
+      ui.results.replaceChildren(
+        ...results.map((step) => resultRow(doc, step)),
+      );
+      ui.details.hidden = true;
+    }
     ui.pause.disabled = !running;
     ui.pause.textContent = paused ? 'Resume' : 'Pause';
     ui.step.disabled = !running;
@@ -95,6 +128,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       ui.accept.hidden = suggested.length === 0;
     }
     placeHighlight();
+    syncPageInset();
   };
 
   const statusLabel = (): string => {
@@ -114,6 +148,30 @@ export function createHud(options: CreateHudOptions): FannyHud {
     if (active instanceof HTMLElement && active !== doc.body) {
       active.blur();
     }
+  };
+
+  const clearPageInset = (): void => {
+    doc.documentElement.style.removeProperty(PAGE_INSET_PROP);
+  };
+
+  const syncPageInset = (): void => {
+    const view = doc.defaultView;
+    const narrow =
+      typeof view?.matchMedia === 'function'
+        ? view.matchMedia(NARROW_QUERY).matches === true
+        : false;
+    if (host.hidden || !narrow) {
+      clearPageInset();
+      return;
+    }
+    const panelEl = shadow.querySelector('.panel') as HTMLElement | null;
+    const height = panelEl?.getBoundingClientRect().height ?? 0;
+    const inset = Math.ceil(height + 8);
+    doc.documentElement.style.setProperty(
+      PAGE_INSET_PROP,
+      `${inset}px`,
+      'important',
+    );
   };
 
   const waitIfPaused = async (signal: AbortSignal): Promise<void> => {
@@ -165,6 +223,14 @@ export function createHud(options: CreateHudOptions): FannyHud {
       highlightTarget = undefined;
       ui.status.dataset.final = event.result.status;
       results = event.result.steps;
+      flowSummaries = [
+        ...flowSummaries,
+        {
+          name: event.result.flow.name,
+          status: event.result.status,
+          counts: countOutcomes(event.result.steps),
+        },
+      ];
       blurActive();
       render();
       release();
@@ -179,6 +245,10 @@ export function createHud(options: CreateHudOptions): FannyHud {
   bindPress(ui.step, () => hud.step());
   bindPress(ui.stop, () => hud.stop());
   bindPress(ui.close, () => hud.dismiss());
+  bindPress(ui.details, () => {
+    expanded = !expanded;
+    render();
+  });
   if (ui.record) {
     bindPress(ui.record, () => {
       if (!recorder) return;
@@ -226,6 +296,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
   const onViewport = () => {
     applyHostChrome(host, !host.hidden);
     placeHighlight();
+    syncPageInset();
   };
   doc.defaultView?.addEventListener('scroll', onViewport, true);
   doc.defaultView?.addEventListener('resize', onViewport);
@@ -241,11 +312,15 @@ export function createHud(options: CreateHudOptions): FannyHud {
     async run(work) {
       controller = new AbortController();
       results = [];
+      flowSummaries = [];
+      expanded = !isNarrow(doc);
       running = true;
       host.hidden = false;
       applyHostChrome(host, true);
       ui.status.dataset.final = '';
       ui.status.dataset.live = paused ? 'paused' : 'running';
+      ui.flow.dataset.name = '';
+      ui.action.dataset.value = '';
       render();
       try {
         return await work(controller.signal);
@@ -253,7 +328,10 @@ export function createHud(options: CreateHudOptions): FannyHud {
         running = false;
         highlightTarget = undefined;
         controller = undefined;
+        ui.action.dataset.value = '';
         blurActive();
+        // On narrow screens start collapsed so the finished bar stays short.
+        if (isNarrow(doc)) expanded = false;
         render();
       }
     },
@@ -291,12 +369,14 @@ export function createHud(options: CreateHudOptions): FannyHud {
       if (running) return;
       host.hidden = true;
       applyHostChrome(host, false);
+      clearPageInset();
       blurActive();
     },
     recorder,
     destroy() {
       hud.stop();
       recorder?.destroy();
+      clearPageInset();
       doc.removeEventListener('click', refreshRecorder, true);
       doc.removeEventListener('input', refreshRecorder, true);
       doc.defaultView?.removeEventListener('scroll', onViewport, true);
@@ -338,6 +418,57 @@ function disabledHud(): FannyHud {
     dismiss() {},
     destroy() {},
   };
+}
+
+function isNarrow(doc: Document): boolean {
+  const view = doc.defaultView;
+  if (typeof view?.matchMedia !== 'function') return false;
+  return view.matchMedia(NARROW_QUERY).matches === true;
+}
+
+function countOutcomes(steps: StepRunResult[]): OutcomeCounts {
+  const counts: OutcomeCounts = {
+    success: 0,
+    failed: 0,
+    blocked: 0,
+    skipped: 0,
+    flaky: 0,
+  };
+  for (const step of steps) counts[step.outcome] += 1;
+  return counts;
+}
+
+function batchStatus(summaries: FlowSummary[]): FlowRunStatus {
+  if (summaries.some((flow) => flow.status === 'cancelled')) {
+    return 'cancelled';
+  }
+  if (summaries.some((flow) => flow.status === 'fail')) return 'fail';
+  return 'pass';
+}
+
+function formatCounts(counts: OutcomeCounts): string {
+  const parts: string[] = [];
+  for (const key of [
+    'success',
+    'failed',
+    'flaky',
+    'blocked',
+    'skipped',
+  ] as StepOutcome[]) {
+    const n = counts[key];
+    if (n > 0) parts.push(`${n} ${key}`);
+  }
+  return parts.join(', ');
+}
+
+function summaryRow(doc: Document, summary: FlowSummary): HTMLElement {
+  const row = doc.createElement('li');
+  row.dataset.hudFlowSummary = summary.status;
+  const counts = formatCounts(summary.counts);
+  row.textContent = counts
+    ? `${summary.status} · ${summary.name} · ${counts}`
+    : `${summary.status} · ${summary.name}`;
+  return row;
 }
 
 /** Prefer pointerup for touch, and ignore the synthetic click that follows. */
@@ -477,7 +608,7 @@ function styleSheet(doc: Document): HTMLStyleElement {
       overflow: auto;
     }
     @media (max-width: 480px) {
-      ol { max-height: 72px; }
+      ol { max-height: 96px; }
     }
     li { padding: 2px 0; color: #e6edf2; }
     .controls { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -535,6 +666,7 @@ function panel(doc: Document, recorder: boolean): HTMLElement {
         <button type="button" data-hud-pause>Pause</button>
         <button type="button" data-hud-step>Step</button>
         <button type="button" data-hud-stop>Stop</button>
+        <button type="button" data-hud-details hidden>Details</button>
         <button type="button" data-hud-close hidden>Close</button>
       </div>
     <div class="recorder" data-hud-recorder hidden>
@@ -563,6 +695,7 @@ function bindUi(shadow: ShadowRoot) {
     pause: shadow.querySelector('[data-hud-pause]') as HTMLButtonElement,
     step: shadow.querySelector('[data-hud-step]') as HTMLButtonElement,
     stop: shadow.querySelector('[data-hud-stop]') as HTMLButtonElement,
+    details: shadow.querySelector('[data-hud-details]') as HTMLButtonElement,
     close: shadow.querySelector('[data-hud-close]') as HTMLButtonElement,
     highlight: shadow.querySelector('[data-hud-highlight]') as HTMLElement,
     recorder: shadow.querySelector('[data-hud-recorder]') as HTMLElement | null,
