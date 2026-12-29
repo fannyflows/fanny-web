@@ -41,7 +41,9 @@ Sample catalog: `examples/vanilla/flows/catalog.json` (format 1.0).
 With the flag on, the page exposes `window.fannyExample.runAll()` and a
 **Run sample flows** button. The HUD appears while those flows run. Both
 sample flows share one HUD `run()` session, so Stop ends the whole batch.
-After a run, Close hides the HUD.
+After a run, the HUD shows a Finished summary for both flows. Close hides
+the HUD. On a phone-sized screen the HUD docks at the top and leaves space
+for the page content.
 
 ## Browser check
 

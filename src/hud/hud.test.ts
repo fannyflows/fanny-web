@@ -109,15 +109,21 @@ describe('createHud', () => {
         action: 'ui.enterText',
         params: { identifier: 'password', text: 'secret-pass' },
       },
+      { id: 'done', name: 'Done', action: 'test.ok' },
     ]);
+    runner.registerAction('test.ok', () => ({ status: 'ok' }));
 
-    const result = await hud.run((signal) =>
+    hud.pause();
+    const pending = hud.run((signal) =>
       runner.runFlow('main', { catalog, signal }),
     );
+    hud.step();
+    await expect.poll(() => shadowOf().textContent ?? '').toContain('***');
+    expect(shadowOf().textContent).not.toContain('secret-pass');
+    hud.resume();
+    const result = await pending;
     expect(result.status).toBe('pass');
-    const text = shadowOf().textContent ?? '';
-    expect(text).toContain('***');
-    expect(text).not.toContain('secret-pass');
+    expect(shadowOf().textContent).not.toContain('secret-pass');
     hud.destroy();
   });
 
@@ -270,10 +276,62 @@ describe('createHud', () => {
     expect(close.disabled).toBe(false);
     close.click();
     expect(host.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
     hud.destroy();
   });
 
-  it('docks to the top on narrow viewports', () => {
+  it('shows a Finished summary for every flow in the run', async () => {
+    const hud = createHud({ enabled: true });
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.ok', () => ({ status: 'ok' }));
+    runner.registerAction('test.fail', () => {
+      throw new Error('boom');
+    });
+    const first = catalogOf(
+      [{ id: 'ok', name: 'Ok', action: 'test.ok' }],
+      'First flow',
+    );
+    const second = catalogOf(
+      [
+        {
+          id: 'miss',
+          name: 'Miss',
+          action: 'test.fail',
+          continueOnFail: true,
+        },
+        { id: 'ok', name: 'Ok', action: 'test.ok', alwaysRun: true },
+      ],
+      'Second flow',
+    );
+
+    await hud.run(async (signal) => {
+      await runner.runFlow('main', { catalog: first, signal });
+      await runner.runFlow('main', { catalog: second, signal });
+    });
+
+    const root = shadowOf();
+    expect(root.querySelector('[data-hud-flow]')?.textContent).toBe('Finished');
+    expect(root.querySelector('[data-hud-action]')?.textContent).toBe(
+      '2 flows',
+    );
+    expect(root.querySelector('[data-hud-status]')?.textContent).toBe('pass');
+    expect(root.querySelector('[data-hud-action]')?.textContent).not.toBe(
+      'test.ok',
+    );
+    const summary = [...root.querySelectorAll('[data-hud-results] li')].map(
+      (li) => li.textContent,
+    );
+    expect(summary).toEqual([
+      'pass · First flow · 1 success',
+      'pass · Second flow · 1 success, 1 failed',
+    ]);
+    hud.destroy();
+  });
+
+  it('docks to the top on narrow viewports and reserves page space', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) =>
       ({
@@ -291,11 +349,26 @@ describe('createHud', () => {
 
     const hud = createHud({ enabled: true });
     const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
-    host.hidden = false;
-    window.dispatchEvent(new Event('resize'));
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.ok', () => ({ status: 'ok' }));
+    const catalog = catalogOf([{ id: 'ok', name: 'Ok', action: 'test.ok' }]);
+    await hud.run((signal) => runner.runFlow('main', { catalog, signal }));
+
     expect(host.style.getPropertyValue('top')).toContain('safe-area-inset-top');
     expect(host.style.getPropertyValue('bottom')).toBe('auto');
+    expect(document.documentElement.style.paddingTop).toMatch(/px$/);
+    expect(shadowOf().querySelector('[data-hud-flow]')?.textContent).toBe(
+      'Finished',
+    );
+    expect(
+      (shadowOf().querySelector('[data-hud-details]') as HTMLButtonElement)
+        .hidden,
+    ).toBe(false);
     hud.destroy();
+    expect(document.documentElement.style.paddingTop).toBe('');
     window.matchMedia = original;
   });
 

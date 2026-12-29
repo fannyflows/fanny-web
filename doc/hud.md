@@ -36,12 +36,17 @@ starts, then shows:
 Pause and Step hold the runner in `onStepStart`. Stop aborts the
 `AbortSignal` passed to the current `run()` callback. Wrap several flows in
 one `run()` if Stop should cancel the whole batch. Password values stay
-`***` in the result list. When a run finishes, Close hides the HUD.
+`***` in the result list.
+
+When a run finishes, the HUD switches to a Finished summary: flow count,
+overall status, and one line per flow with its status and step counts
+(success / failed / flaky / blocked / skipped). Close hides the HUD.
+On narrow viewports the summary starts collapsed behind Details.
 
 The controls are native buttons with large tap targets. They respond to
 pointer and click input, including touch on iOS Safari, and can be reached
 with the keyboard. On narrow viewports the HUD docks at the top with
-safe-area insets so page controls stay usable.
+safe-area insets and adds top padding on the page so content is not covered.
 
 ## Recorder
 

@@ -48,6 +48,7 @@ test('shows the HUD only while sample flows run', async ({ page }) => {
   const report = await pending;
   expect(report.results).toHaveLength(2);
   expect(report.results[0]!.status).toBe('pass');
+  await expect(page.getByText('Finished')).toBeVisible();
 });
 
 test('Pause, Step, and Stop finish the run on a phone viewport', async ({
@@ -102,9 +103,73 @@ test('Pause, Step, and Stop finish the run on a phone viewport', async ({
   expect(report.results).toHaveLength(1);
   expect(report.results[0]!.status).toBe('cancelled');
 
+  await expect(page.getByText('Finished')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close' })).toBeEnabled();
   await page.getByRole('button', { name: 'Close' }).tap();
   await expect(hud).toBeHidden();
+});
+
+test('finished summary lists both flows without covering the page', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'webkit-iphone',
+    'Phone summary coverage runs on the webkit-iphone project',
+  );
+
+  await page.goto('/?fanny=1');
+  await expect(page.getByTestId('run-flows')).toBeVisible();
+  await page.waitForFunction(() => Boolean(window.fannyExample));
+
+  const report = await page.evaluate(async () => {
+    return window.fannyExample!.runAll();
+  });
+
+  expect(report.results).toHaveLength(2);
+  expect(report.results[0]!.status).toBe('pass');
+  expect(report.results[0]!.flow.name).toBe('Sign in and open a note');
+  expect(report.results[0]!.steps).toHaveLength(7);
+  expect(report.results[0]!.steps.every((s) => s.outcome === 'success')).toBe(
+    true,
+  );
+  expect(report.results[1]!.status).toBe('pass');
+  expect(report.results[1]!.flow.name).toBe(
+    'Continue after a miss, then clean up',
+  );
+
+  const hud = page.locator('[data-fanny-hud]');
+  await expect(page.getByText('Finished')).toBeVisible();
+  await expect(page.getByText('2 flows')).toBeVisible();
+  await expect(hud).not.toContainText('ui.enterText');
+
+  await page.getByRole('button', { name: 'Details' }).tap();
+  await expect(hud).toContainText('pass · Sign in and open a note');
+  await expect(hud).toContainText(
+    'pass · Continue after a miss, then clean up',
+  );
+
+  const layout = await page.evaluate(() => {
+    const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+    const panel = host.shadowRoot!.querySelector('.panel') as HTMLElement;
+    const heading = document.querySelector('h1') as HTMLElement;
+    const panelRect = panel.getBoundingClientRect();
+    const headRect = heading.getBoundingClientRect();
+    const overlap = !(
+      panelRect.right < headRect.left ||
+      panelRect.left > headRect.right ||
+      panelRect.bottom < headRect.top ||
+      panelRect.top > headRect.bottom
+    );
+    return {
+      paddingTop: getComputedStyle(document.documentElement).paddingTop,
+      panelBottom: panelRect.bottom,
+      headTop: headRect.top,
+      overlap,
+    };
+  });
+  expect(Number.parseFloat(layout.paddingTop)).toBeGreaterThan(0);
+  expect(layout.headTop).toBeGreaterThanOrEqual(layout.panelBottom - 1);
+  expect(layout.overlap).toBe(false);
 });
 
 test('runs the sample flows', async ({ page }, testInfo) => {
@@ -148,4 +213,6 @@ test('runs the sample flows', async ({ page }, testInfo) => {
     'success',
     'success',
   ]);
+
+  await expect(page.getByText('Finished')).toBeVisible();
 });
