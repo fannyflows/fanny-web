@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Confirm the static demo build can be served from a subdirectory and
- * includes the public SEO tags and indexable intro text.
+ * includes public SEO tags in <head> (and a <noscript> description), without
+ * a visible page intro above Field desk.
  * Usage: node scripts/check-demo-build.mjs
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -24,11 +25,23 @@ function fail(message) {
   process.exit(1);
 }
 
+const headMatch = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i);
+if (!headMatch) {
+  fail('dist-demo/index.html is missing a <head> element.');
+}
+const head = headMatch[1];
+
+const bodyMatch = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
+if (!bodyMatch) {
+  fail('dist-demo/index.html is missing a <body> element.');
+}
+const body = bodyMatch[1];
+
 if (!/<html[^>]*\slang="en"/i.test(html)) {
   fail('dist-demo/index.html is missing lang="en" on <html>.');
 }
 
-const required = [
+const requiredHead = [
   [
     'title',
     /<title>\s*Fanny Web demo – run UI flows in the browser\s*<\/title>/,
@@ -58,16 +71,43 @@ const required = [
     'twitter:image',
     /<meta\s+name="twitter:image"\s+content="https:\/\/fannyflows\.dev\/images\/fanny-og\.png"/i,
   ],
-  ['intro section', /data-testid="demo-intro"/],
-  ['intro heading', /<h1>\s*Fanny Web demo\s*<\/h1>/],
-  ['intro body', /Fanny Flow Format sample flows/],
-  ['intro pace', /Follow pace/],
 ];
 
-for (const [label, pattern] of required) {
-  if (!pattern.test(html)) {
-    fail(`dist-demo/index.html is missing ${label}.`);
+for (const [label, pattern] of requiredHead) {
+  if (!pattern.test(head)) {
+    fail(`dist-demo/index.html <head> is missing ${label}.`);
   }
+}
+
+if (!/<noscript\b[^>]*>[\s\S]*?<\/noscript>/i.test(body)) {
+  fail('dist-demo/index.html body is missing a <noscript> description.');
+}
+
+if (!/<noscript\b[^>]*>[\s\S]*JSON UI flows[\s\S]*?<\/noscript>/i.test(body)) {
+  fail(
+    'dist-demo/index.html <noscript> must describe the demo for non-JS crawlers.',
+  );
+}
+
+if (/data-testid=["']demo-intro["']/i.test(html)) {
+  fail('dist-demo/index.html must not include a visible demo-intro section.');
+}
+
+if (/<h1[^>]*>\s*Fanny Web demo\s*<\/h1>/i.test(body)) {
+  fail(
+    'dist-demo/index.html must not show a visible “Fanny Web demo” heading above the app.',
+  );
+}
+
+const appIndex = body.search(/<main\b[^>]*\bid=["']app["']/i);
+const noscriptIndex = body.search(/<noscript\b/i);
+if (appIndex < 0) {
+  fail('dist-demo/index.html body is missing <main id="app">.');
+}
+if (noscriptIndex >= 0 && noscriptIndex < appIndex) {
+  fail(
+    'dist-demo/index.html must place <main id="app"> before <noscript> so the app fills the viewport.',
+  );
 }
 
 const assetRefs = [
@@ -92,5 +132,5 @@ if (!existsSync(assetsDir) || readdirSync(assetsDir).length === 0) {
 }
 
 console.log(
-  `Demo build is self-contained with relative asset paths (${assetRefs.length} references) and SEO tags.`,
+  `Demo build is self-contained with relative asset paths (${assetRefs.length} references), head SEO tags, and no visible intro.`,
 );

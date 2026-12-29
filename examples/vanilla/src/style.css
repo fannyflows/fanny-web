@@ -42,22 +42,6 @@ body {
   min-height: 100vh;
 }
 
-.demo-intro {
-  max-width: 42rem;
-  margin: 1.5rem auto 0;
-  padding: 0 1.25rem;
-}
-
-.demo-intro h1 {
-  margin-bottom: 0.5rem;
-}
-
-.demo-intro p {
-  margin: 0 0 0.75rem;
-  color: var(--muted);
-  line-height: 1.45;
-}
-
 .login {
   max-width: 24rem;
   margin: 2.5rem auto 12rem;

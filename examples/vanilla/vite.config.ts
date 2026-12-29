@@ -10,13 +10,6 @@ const DEMO_DESCRIPTION =
 const DEMO_CANONICAL = 'https://fannyflows.dev/demo/web/';
 const DEMO_IMAGE = 'https://fannyflows.dev/images/fanny-og.png';
 
-const DEMO_INTRO = `
-    <section class="demo-intro" data-testid="demo-intro">
-      <h1>Fanny Web demo</h1>
-      <p>This page runs Fanny Flow Format sample flows in the browser, with the run HUD turned on.</p>
-      <p>Field desk is the Flutter example ported to the web. It opens in dark mode and Follow pace. Use Watch Fanny work to run the vendored flows, or add ?fanny=0 to the address to view the page with Fanny off. Pause, Step, and Stop work while a flow is running; Stop ends the whole batch. When the batch finishes, the HUD shows a Finished summary. Close hides it.</p>
-    </section>`;
-
 function demoHtmlPlugin(): Plugin {
   return {
     name: 'fanny-demo-html',
@@ -24,7 +17,8 @@ function demoHtmlPlugin(): Plugin {
       order: 'pre',
       handler(html, ctx) {
         if (ctx.server) return html;
-        // Only the static demo build gets the public SEO tags and intro.
+        // Static demo: SEO in <head> + <noscript> only. Field desk fills the
+        // viewport like the Flutter demo — no visible page intro above #app.
         return html
           .replace(
             /<title>.*?<\/title>/,
@@ -43,8 +37,10 @@ function demoHtmlPlugin(): Plugin {
           )
           .replace(
             '<main id="app"></main>',
-            `${DEMO_INTRO}
-    <main id="app"></main>`,
+            `<main id="app"></main>
+    <noscript>
+      <p>${DEMO_DESCRIPTION}</p>
+    </noscript>`,
           );
       },
     },

@@ -14,21 +14,6 @@ mountApp(root);
 
 if (isDemoBuild()) {
   document.title = 'Fanny Web demo – run UI flows in the browser';
-  if (!document.querySelector('[data-testid="demo-intro"]')) {
-    const intro = document.createElement('section');
-    intro.className = 'demo-intro';
-    intro.dataset.testid = 'demo-intro';
-    const heading = document.createElement('h1');
-    heading.textContent = 'Fanny Web demo';
-    const lead = document.createElement('p');
-    lead.textContent =
-      'This page runs Fanny Flow Format sample flows in the browser, with the run HUD turned on.';
-    const how = document.createElement('p');
-    how.textContent =
-      'Field desk opens in dark mode and Follow pace. Use Watch Fanny work, or add ?fanny=0 to view the page with Fanny off.';
-    intro.append(heading, lead, how);
-    root.before(intro);
-  }
 }
 
 declare global {
