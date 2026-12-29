@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- SEO: README intro and badges, package metadata, and indexable demo HTML
+  with title, description, canonical, Open Graph, and Twitter tags
+- Docs: [README.md](./README.md), [doc/example.md](./doc/example.md)
 - HUD: after a run, show a Finished summary with each flow’s status and step
   counts; on narrow screens reserve page padding and collapse the summary
   behind Details so page content stays visible

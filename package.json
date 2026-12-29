@@ -1,7 +1,7 @@
 {
   "name": "fanny-web",
   "version": "0.0.0",
-  "description": "Run Fanny Flow Format 1.0 UI flows inside a web app",
+  "description": "Run declarative, deterministic JSON UI flows inside your web app — no LLM, behind a dev flag",
   "license": "MIT",
   "author": "Juan Solo <juansoilan@gmail.com>",
   "homepage": "https://fannyflows.dev",
@@ -13,14 +13,20 @@
     "url": "https://github.com/fannyflows/fanny-web/issues"
   },
   "keywords": [
-    "fanny",
-    "fanny-flows",
-    "ui-flows",
-    "in-app",
+    "ui-automation",
     "e2e",
+    "testing",
+    "flows",
+    "declarative",
+    "dom",
+    "playwright",
+    "test-recorder",
+    "fanny-flow-format",
+    "fanny",
+    "fanny-web",
     "json",
     "qa",
-    "testing"
+    "in-app"
   ],
   "type": "module",
   "sideEffects": false,
