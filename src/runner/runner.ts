@@ -16,6 +16,7 @@ import {
 } from '../dom/driver.js';
 import type { DomDriver, DomDriverOptions } from '../dom/types.js';
 import { PASSWORD_MASK } from '../dom/visible.js';
+import type { UiFlowPace } from '../pace.js';
 import type { FannyCatalog, FannyFlow, FannyStep } from '../types.js';
 import {
   ActionRegistry,
@@ -176,7 +177,20 @@ export function createRunner(options: CreateRunnerOptions): FannyRunner {
   const defaultCatalog = options.catalog;
   const defaultSeed = options.seed;
   const globalTimeoutSeconds = options.stepTimeoutSeconds;
-  const driver = resolveDriver(options.dom);
+  const getPace = (): UiFlowPace => {
+    const value = options.pace;
+    if (typeof value === 'function') return value();
+    return value ?? 'fast';
+  };
+  let runPaceOverride: UiFlowPace | undefined;
+  const driver = resolveDriver(options.dom, {
+    getPace: () => {
+      // Run-level pace override is applied inside runFlow via a mutable slot.
+      return runPaceOverride ?? getPace();
+    },
+    paceTimings: options.paceTimings,
+    paceGate: options.paceGate,
+  });
   if (driver) {
     for (const [name, handler] of Object.entries(driver.handlers)) {
       if (!registry.has(name)) registry.register(name, handler);
@@ -197,19 +211,25 @@ export function createRunner(options: CreateRunnerOptions): FannyRunner {
     },
 
     async runFlow(flowIdOrFlow, runOptions = {}) {
-      return runFlowInternal({
-        enabled: options.enabled,
-        flowIdOrFlow,
-        runOptions,
-        catalog: runOptions.catalog ?? defaultCatalog,
-        registry,
-        hooks,
-        platform: defaultPlatform,
-        confirmMutating,
-        defaultSeed,
-        globalTimeoutSeconds,
-        driver,
-      });
+      const previous = runPaceOverride;
+      runPaceOverride = runOptions.pace;
+      try {
+        return await runFlowInternal({
+          enabled: options.enabled,
+          flowIdOrFlow,
+          runOptions,
+          catalog: runOptions.catalog ?? defaultCatalog,
+          registry,
+          hooks,
+          platform: defaultPlatform,
+          confirmMutating,
+          defaultSeed,
+          globalTimeoutSeconds,
+          driver,
+        });
+      } finally {
+        runPaceOverride = previous;
+      }
     },
   };
 
@@ -218,13 +238,24 @@ export function createRunner(options: CreateRunnerOptions): FannyRunner {
 
 function resolveDriver(
   dom: boolean | DomDriver | DomDriverOptions | undefined,
+  pace: {
+    getPace: () => UiFlowPace;
+    paceTimings?: CreateRunnerOptions['paceTimings'];
+    paceGate?: CreateRunnerOptions['paceGate'];
+  },
 ): CreatedDomDriver | undefined {
   if (dom == null || dom === false) return undefined;
-  if (dom === true) return createDomDriver();
   if (typeof dom === 'object' && 'handlers' in dom && 'probe' in dom) {
     return dom as CreatedDomDriver;
   }
-  return createDomDriver(dom as DomDriverOptions);
+  const base: DomDriverOptions =
+    dom === true ? {} : { ...(dom as DomDriverOptions) };
+  return createDomDriver({
+    ...base,
+    pace: base.pace ?? pace.getPace,
+    paceTimings: base.paceTimings ?? pace.paceTimings,
+    paceGate: base.paceGate ?? pace.paceGate,
+  });
 }
 
 function maskSensitive(

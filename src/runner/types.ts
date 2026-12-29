@@ -1,4 +1,5 @@
 import type { DomDriver, DomDriverOptions } from '../dom/types.js';
+import type { PaceTimings, UiFlowPace } from '../pace.js';
 import type { FannyCatalog, FannyFlow, FannyStep } from '../types.js';
 
 /** Recorded outcome of one step attempt (kept after retries). */
@@ -105,6 +106,15 @@ export type CreateRunnerOptions = {
   seed?: number;
   /** Global step deadline in seconds when a step has no `timeoutSeconds`. */
   stepTimeoutSeconds?: number;
+  /**
+   * Live pace (Flutter `UiFlowPace`). Default `fast`.
+   * Pass a getter when the HUD can change pace mid-run.
+   */
+  pace?: UiFlowPace | (() => UiFlowPace);
+  /** Override pace timings (tests / short demos). */
+  paceTimings?: Partial<PaceTimings>;
+  /** Pause/step gate during pace delays in the DOM driver. */
+  paceGate?: (signal: AbortSignal) => Promise<void>;
   /** Optional confirm gate for actions registered with `mutates: true`. */
   confirmMutatingAction?: ConfirmMutatingAction;
   hooks?: RunnerHooks;
@@ -120,4 +130,6 @@ export type RunFlowOptions = {
   signal?: AbortSignal;
   /** Override catalog for this run (expansion + flow lookup). */
   catalog?: FannyCatalog;
+  /** Override pace for this run only. */
+  pace?: UiFlowPace;
 };

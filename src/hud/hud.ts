@@ -1,5 +1,12 @@
 import { findElements } from '../dom/find.js';
 import { PASSWORD_MASK } from '../dom/visible.js';
+import {
+  demoNarration,
+  paceDelay,
+  paceTimings,
+  type PaceTimings,
+  type UiFlowPace,
+} from '../pace.js';
 import type {
   FlowEndEvent,
   FlowRunStatus,
@@ -13,6 +20,7 @@ import type { FannyStep } from '../types.js';
 import { createHudRecorder, type HudRecorder } from './recorder.js';
 
 const HOST_ATTR = 'data-fanny-hud';
+const NARRATION_ATTR = 'data-fanny-narration';
 const NARROW_QUERY = '(max-width: 480px)';
 const PAGE_INSET_PROP = 'padding-top';
 
@@ -22,11 +30,31 @@ export type CreateHudOptions = {
   document?: Document;
   /** Show Record controls and capture clicks and typing as Format 1.0 steps. */
   recorder?: boolean;
+  /**
+   * Initial live pace (Flutter `UiFlowPace`). Default `fast`.
+   */
+  pace?: UiFlowPace;
+  /** Show Follow / Fast / Demo controls. */
+  paceControl?: boolean;
+  /** Override pace timings (tests / short demos). */
+  paceTimings?: Partial<PaceTimings>;
+  /**
+   * When true and pace is `demo`, restart the work after it finishes
+   * until Stop. Hosts enable this for a looping walkthrough.
+   */
+  demoLoop?: boolean;
 };
 
 export type FannyHud = {
   readonly enabled: boolean;
   readonly hooks: RunnerHooks;
+  /** Current pace (mutable when `paceControl` is on). */
+  pace: UiFlowPace;
+  setPace(pace: UiFlowPace): void;
+  /** Pause/step gate for runner and DOM pace delays. */
+  waitPaceGate(signal: AbortSignal): Promise<void>;
+  /** Demo loop flag (ignored unless pace is `demo`). */
+  demoLoop: boolean;
   run<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T>;
   pause(): void;
   resume(): void;
@@ -66,14 +94,30 @@ export function createHud(options: CreateHudOptions): FannyHud {
     : undefined;
 
   const doc = options.document ?? document;
+  const showPace = Boolean(options.paceControl);
+  let currentPace: UiFlowPace = options.pace ?? 'fast';
+  let demoLoop = Boolean(options.demoLoop);
+  const timingOverrides = options.paceTimings;
+
   const host = doc.createElement('div');
   host.setAttribute(HOST_ATTR, '');
   host.hidden = !options.recorder;
   applyHostChrome(host, Boolean(options.recorder));
 
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.append(styleSheet(doc), panel(doc, Boolean(options.recorder)));
+  shadow.append(
+    styleSheet(doc),
+    panel(doc, Boolean(options.recorder), showPace),
+  );
   doc.body.append(host);
+
+  const narration = doc.createElement('div');
+  narration.setAttribute(NARRATION_ATTR, '');
+  narration.setAttribute('role', 'status');
+  narration.setAttribute('aria-live', 'polite');
+  narration.hidden = true;
+  applyNarrationChrome(narration);
+  doc.body.append(narration);
 
   const ui = bindUi(shadow);
   let paused = false;
@@ -82,9 +126,20 @@ export function createHud(options: CreateHudOptions): FannyHud {
   let controller: AbortController | undefined;
   let waiter: GateWaiter | undefined;
   let highlightTarget: Element | undefined;
+  let highlightFadeTimer: ReturnType<typeof setTimeout> | undefined;
   let results: StepRunResult[] = [];
   let flowSummaries: FlowSummary[] = [];
   let expanded = true;
+
+  const setNarration = (text: string | null): void => {
+    if (!text) {
+      narration.hidden = true;
+      narration.textContent = '';
+      return;
+    }
+    narration.hidden = false;
+    narration.textContent = text;
+  };
 
   const render = (): void => {
     const showingSummary = !running && flowSummaries.length > 0;
@@ -101,6 +156,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       ui.results.hidden = !showDetails;
       ui.details.hidden = !narrow;
       ui.details.textContent = expanded ? 'Hide' : 'Details';
+      setNarration(null);
     } else {
       ui.flow.textContent = ui.flow.dataset.name || '—';
       ui.action.textContent = ui.action.dataset.value || '—';
@@ -117,6 +173,17 @@ export function createHud(options: CreateHudOptions): FannyHud {
     ui.stop.disabled = !running;
     ui.close.hidden = running;
     ui.close.disabled = running;
+    if (ui.pace) {
+      ui.pace.hidden = !showPace;
+      for (const button of ui.pace.querySelectorAll('button')) {
+        const value = button.getAttribute('data-pace');
+        button.setAttribute(
+          'aria-pressed',
+          value === currentPace ? 'true' : 'false',
+        );
+        button.classList.toggle('selected', value === currentPace);
+      }
+    }
     if (recorder && ui.record && ui.json && ui.suggestions && ui.accept) {
       ui.record.textContent = recorder.recording ? 'Stop recording' : 'Record';
       ui.json.value = recorder.catalogJson();
@@ -201,18 +268,71 @@ export function createHud(options: CreateHudOptions): FannyHud {
       ui.action.dataset.value = event.step.action;
       ui.status.dataset.live = 'running';
       ui.status.dataset.final = '';
+      if (highlightFadeTimer) {
+        clearTimeout(highlightFadeTimer);
+        highlightFadeTimer = undefined;
+      }
+      ui.highlight.classList.remove('fade');
+      ui.highlight.classList.toggle(
+        'tap-cue',
+        currentPace === 'demo' && event.step.action === 'ui.tap',
+      );
       highlightTarget = findTarget(event.step, doc);
       running = true;
       host.hidden = false;
       applyHostChrome(host, true);
+      if (currentPace === 'demo') {
+        setNarration(demoNarration(event.step));
+      } else {
+        setNarration(null);
+      }
       render();
-      if (controller) await waitIfPaused(controller.signal);
+      const signal = controller?.signal;
+      if (signal) {
+        await waitIfPaused(signal);
+        const leadIn = (
+          currentPace === 'fast'
+            ? paceTimings('fast')
+            : paceTimings(currentPace, timingOverrides)
+        ).highlightLeadInMs;
+        if (leadIn > 0 && !signal.aborted) {
+          try {
+            // Pause/step during lead-in go through the gate; do not call
+            // waitIfPaused again after this or Step re-arms forever.
+            await paceDelay(leadIn, {
+              signal,
+              gate: (s) => waitIfPaused(s),
+            });
+          } catch (error) {
+            // Stop during lead-in: runner sees the aborted signal next.
+            if (!(error instanceof Error) || error.name !== 'AbortError') {
+              throw error;
+            }
+          }
+        }
+      }
       render();
     },
     async onStepEnd(event: StepEndEvent) {
       results = [...results, event.result];
-      highlightTarget = undefined;
       ui.status.dataset.live = event.result.outcome;
+      const fadeMs = (
+        currentPace === 'fast'
+          ? paceTimings('fast')
+          : paceTimings(currentPace, timingOverrides)
+      ).highlightFadeOutMs;
+      if (fadeMs > 0 && highlightTarget) {
+        ui.highlight.classList.add('fade');
+        const target = highlightTarget;
+        highlightFadeTimer = setTimeout(() => {
+          if (highlightTarget === target) highlightTarget = undefined;
+          ui.highlight.classList.remove('fade', 'tap-cue');
+          placeHighlight();
+        }, fadeMs);
+      } else {
+        highlightTarget = undefined;
+        ui.highlight.classList.remove('fade', 'tap-cue');
+      }
       render();
     },
     async onFlowEnd(event: FlowEndEvent) {
@@ -221,6 +341,8 @@ export function createHud(options: CreateHudOptions): FannyHud {
       paused = false;
       stepOnce = false;
       highlightTarget = undefined;
+      ui.highlight.classList.remove('fade', 'tap-cue');
+      setNarration(null);
       ui.status.dataset.final = event.result.status;
       results = event.result.steps;
       flowSummaries = [
@@ -249,6 +371,16 @@ export function createHud(options: CreateHudOptions): FannyHud {
     expanded = !expanded;
     render();
   });
+  if (ui.pace) {
+    for (const button of ui.pace.querySelectorAll('button')) {
+      bindPress(button as HTMLElement, () => {
+        const value = button.getAttribute('data-pace');
+        if (value === 'follow' || value === 'fast' || value === 'demo') {
+          hud.setPace(value);
+        }
+      });
+    }
+  }
   if (ui.record) {
     bindPress(ui.record, () => {
       if (!recorder) return;
@@ -309,6 +441,23 @@ export function createHud(options: CreateHudOptions): FannyHud {
   const hud: FannyHud = {
     enabled: true,
     hooks,
+    get pace() {
+      return currentPace;
+    },
+    setPace(pace) {
+      currentPace = pace;
+      if (pace !== 'demo') setNarration(null);
+      render();
+    },
+    waitPaceGate(signal) {
+      return waitIfPaused(signal);
+    },
+    get demoLoop() {
+      return demoLoop;
+    },
+    set demoLoop(value) {
+      demoLoop = value;
+    },
     async run(work) {
       controller = new AbortController();
       results = [];
@@ -321,14 +470,23 @@ export function createHud(options: CreateHudOptions): FannyHud {
       ui.status.dataset.live = paused ? 'paused' : 'running';
       ui.flow.dataset.name = '';
       ui.action.dataset.value = '';
+      setNarration(null);
       render();
       try {
-        return await work(controller.signal);
+        let value: Awaited<ReturnType<typeof work>>;
+        do {
+          results = [];
+          flowSummaries = [];
+          value = await work(controller.signal);
+          if (controller.signal.aborted) break;
+        } while (demoLoop && currentPace === 'demo');
+        return value;
       } finally {
         running = false;
         highlightTarget = undefined;
         controller = undefined;
         ui.action.dataset.value = '';
+        setNarration(null);
         blurActive();
         // On narrow screens start collapsed so the finished bar stays short.
         if (isNarrow(doc)) expanded = false;
@@ -377,11 +535,13 @@ export function createHud(options: CreateHudOptions): FannyHud {
       hud.stop();
       recorder?.destroy();
       clearPageInset();
+      if (highlightFadeTimer) clearTimeout(highlightFadeTimer);
       doc.removeEventListener('click', refreshRecorder, true);
       doc.removeEventListener('input', refreshRecorder, true);
       doc.defaultView?.removeEventListener('scroll', onViewport, true);
       doc.defaultView?.removeEventListener('resize', onViewport);
       narrowMq?.removeEventListener?.('change', onViewport);
+      narration.remove();
       host.remove();
     },
   };
@@ -408,6 +568,12 @@ function disabledHud(): FannyHud {
   return {
     enabled: false,
     hooks: {},
+    pace: 'fast',
+    setPace() {},
+    waitPaceGate() {
+      return Promise.resolve();
+    },
+    demoLoop: false,
     run(work) {
       return work(new AbortController().signal);
     },
@@ -418,6 +584,36 @@ function disabledHud(): FannyHud {
     dismiss() {},
     destroy() {},
   };
+}
+
+function applyNarrationChrome(el: HTMLElement): void {
+  el.style.setProperty('all', 'initial', 'important');
+  el.style.setProperty('position', 'fixed', 'important');
+  el.style.setProperty('z-index', '2147483645', 'important');
+  el.style.setProperty('left', '50%', 'important');
+  el.style.setProperty('transform', 'translateX(-50%)', 'important');
+  el.style.setProperty(
+    'bottom',
+    'max(16px, env(safe-area-inset-bottom, 0px))',
+    'important',
+  );
+  el.style.setProperty(
+    'max-width',
+    'min(420px, calc(100vw - 32px))',
+    'important',
+  );
+  el.style.setProperty('padding', '10px 16px', 'important');
+  el.style.setProperty('border-radius', '8px', 'important');
+  el.style.setProperty('background', 'rgba(27, 31, 36, 0.88)', 'important');
+  el.style.setProperty('color', '#f4f1ea', 'important');
+  el.style.setProperty(
+    'font',
+    '650 14px/1.35 ui-sans-serif, system-ui, sans-serif',
+    'important',
+  );
+  el.style.setProperty('text-align', 'center', 'important');
+  el.style.setProperty('pointer-events', 'none', 'important');
+  el.style.setProperty('box-sizing', 'border-box', 'important');
 }
 
 function isNarrow(doc: Document): boolean {
@@ -649,18 +845,52 @@ function styleSheet(doc: Document): HTMLStyleElement {
       border: 2px solid #f0b429;
       border-radius: 4px;
       box-sizing: border-box;
+      opacity: 1;
+      transition: opacity 0.14s linear;
+    }
+    .highlight.fade { opacity: 0; }
+    .highlight.tap-cue {
+      box-shadow: 0 0 0 6px rgba(240, 180, 41, 0.35);
+    }
+    .pace {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 0 0 8px;
+    }
+    .pace button {
+      min-height: 36px;
+      padding: 6px 10px;
+      background: transparent;
+      color: #f4f1ea;
+      border-color: #5a6570;
+    }
+    .pace button.selected,
+    .pace button[aria-pressed="true"] {
+      background: #f4f1ea;
+      color: #1b1f24;
+      border-color: #f4f1ea;
     }
   `;
   return style;
 }
 
-function panel(doc: Document, recorder: boolean): HTMLElement {
+function panel(
+  doc: Document,
+  recorder: boolean,
+  paceControl: boolean,
+): HTMLElement {
   const wrap = doc.createElement('div');
   wrap.innerHTML = `
     <div class="highlight" data-hud-highlight hidden></div>
     <section class="panel" role="region" aria-label="Fanny run">
       <p class="flow" data-hud-flow></p>
       <p class="meta"><span data-hud-action></span> · <span data-hud-status></span></p>
+      <div class="pace" data-hud-pace role="group" aria-label="Pace"${paceControl ? '' : ' hidden'}>
+        <button type="button" data-pace="follow">Follow</button>
+        <button type="button" data-pace="fast">Fast</button>
+        <button type="button" data-pace="demo">Demo</button>
+      </div>
       <ol data-hud-results></ol>
       <div class="controls">
         <button type="button" data-hud-pause>Pause</button>
@@ -692,6 +922,7 @@ function bindUi(shadow: ShadowRoot) {
     action: shadow.querySelector('[data-hud-action]') as HTMLElement,
     status: shadow.querySelector('[data-hud-status]') as HTMLElement,
     results: shadow.querySelector('[data-hud-results]') as HTMLOListElement,
+    pace: shadow.querySelector('[data-hud-pace]') as HTMLElement | null,
     pause: shadow.querySelector('[data-hud-pause]') as HTMLButtonElement,
     step: shadow.querySelector('[data-hud-step]') as HTMLButtonElement,
     stop: shadow.querySelector('[data-hud-stop]') as HTMLButtonElement,

@@ -92,8 +92,9 @@ Details: [doc/dom.md](./doc/dom.md). Mapping constants:
 run is in progress, with pause, step, stop, and close. When a run ends it
 shows a Finished summary per flow. It mounts only when the flag is on,
 docks to the top on narrow screens with page padding so content stays
-visible. `recorder: true` adds a recorder that turns clicks and typing
-into Format 1.0 steps. Details: [doc/hud.md](./doc/hud.md).
+visible. Pass `pace` / `paceControl` for Flutter-aligned Follow / Fast /
+Demo pacing (default Fast). `recorder: true` adds a recorder that turns
+clicks and typing into Format 1.0 steps. Details: [doc/hud.md](./doc/hud.md).
 
 ## Example app
 

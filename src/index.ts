@@ -90,6 +90,9 @@ export { createHud } from './hud/hud.js';
 export type { CreateHudOptions, FannyHud } from './hud/hud.js';
 export type { HudRecorder, RecordedStep } from './hud/recorder.js';
 
+export { demoNarration, isUiFlowPace, paceDelay, paceTimings } from './pace.js';
+export type { PaceTimings, UiFlowPace } from './pace.js';
+
 export { createDomDriver, HUMAN_GATED_UI_ACTIONS } from './dom/driver.js';
 export type { CreatedDomDriver } from './dom/driver.js';
 export type {
