@@ -39,6 +39,21 @@ result list.
 
 The controls are native buttons and can be reached with the keyboard.
 
+## Recorder
+
+Pass `recorder: true` to show Record on the HUD. Record turns clicks into
+`ui.tap` steps and typing into `ui.enterText` steps, using `identifier`,
+`label`, or `text`. The generated catalog uses Format 1.0 keys only.
+Password field values are written as `***` in the JSON shown for copy and
+download.
+
+After an action, the recorder can suggest `ui.waitFor` steps for
+`data-testid` elements that appeared. Add waits inserts those suggestions.
+
+```ts
+const hud = createHud({ enabled: import.meta.env.DEV, recorder: true });
+```
+
 ## See also
 
 - [Running flows](./runner.md)

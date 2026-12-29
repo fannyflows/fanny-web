@@ -8,6 +8,7 @@ import type {
   StepRunResult,
 } from '../runner/types.js';
 import type { FannyStep } from '../types.js';
+import { createHudRecorder, type HudRecorder } from './recorder.js';
 
 const HOST_ATTR = 'data-fanny-hud';
 
@@ -15,6 +16,8 @@ export type CreateHudOptions = {
   /** Feature flag. When false, the HUD is not mounted. */
   enabled: boolean;
   document?: Document;
+  /** Show Record controls and capture clicks and typing as Format 1.0 steps. */
+  recorder?: boolean;
 };
 
 export type FannyHud = {
@@ -26,6 +29,8 @@ export type FannyHud = {
   step(): void;
   stop(): void;
   destroy(): void;
+  /** Present when `recorder` is true. */
+  recorder?: HudRecorder;
 };
 
 type GateWaiter = {
@@ -42,14 +47,18 @@ export function createHud(options: CreateHudOptions): FannyHud {
     return disabledHud();
   }
 
+  const recorder = options.recorder
+    ? createHudRecorder(options.document ?? document, () => render())
+    : undefined;
+
   const doc = options.document ?? document;
   const host = doc.createElement('div');
   host.setAttribute(HOST_ATTR, '');
-  host.hidden = true;
-  applyHostChrome(host, false);
+  host.hidden = !options.recorder;
+  applyHostChrome(host, Boolean(options.recorder));
 
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.append(styleSheet(doc), panel(doc));
+  shadow.append(styleSheet(doc), panel(doc, Boolean(options.recorder)));
   doc.body.append(host);
 
   const ui = bindUi(shadow);
@@ -70,6 +79,16 @@ export function createHud(options: CreateHudOptions): FannyHud {
     ui.pause.textContent = paused ? 'Resume' : 'Pause';
     ui.step.disabled = !running;
     ui.stop.disabled = !running;
+    if (recorder && ui.record && ui.json && ui.suggestions && ui.accept) {
+      ui.record.textContent = recorder.recording ? 'Stop recording' : 'Record';
+      ui.json.value = recorder.catalogJson();
+      const suggested = recorder.suggestions();
+      ui.suggestions.hidden = suggested.length === 0;
+      ui.suggestions.textContent = suggested.length
+        ? `Suggested waits: ${suggested.map((step) => step.params.identifier).join(', ')}`
+        : '';
+      ui.accept.hidden = suggested.length === 0;
+    }
     placeHighlight();
   };
 
@@ -140,6 +159,41 @@ export function createHud(options: CreateHudOptions): FannyHud {
   });
   ui.step.addEventListener('click', () => hud.step());
   ui.stop.addEventListener('click', () => hud.stop());
+  ui.record?.addEventListener('click', () => {
+    if (!recorder) return;
+    if (recorder.recording) recorder.stop();
+    else recorder.start();
+    host.hidden = false;
+    applyHostChrome(host, true);
+    render();
+  });
+  ui.copy?.addEventListener('click', () => {
+    if (!recorder) return;
+    void doc.defaultView?.navigator.clipboard?.writeText(
+      recorder.catalogJson(),
+    );
+  });
+  ui.download?.addEventListener('click', () => {
+    if (!recorder) return;
+    const blob = new Blob([recorder.catalogJson()], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = doc.createElement('a');
+    link.href = url;
+    link.download = 'recorded-flow.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+  ui.accept?.addEventListener('click', () => {
+    recorder?.acceptSuggestions();
+    render();
+  });
+  const refreshRecorder = () => {
+    if (recorder?.recording) render();
+  };
+  doc.addEventListener('click', refreshRecorder, true);
+  doc.addEventListener('input', refreshRecorder, true);
 
   const onViewport = () => placeHighlight();
   doc.defaultView?.addEventListener('scroll', onViewport, true);
@@ -193,8 +247,12 @@ export function createHud(options: CreateHudOptions): FannyHud {
       controller?.abort();
       release();
     },
+    recorder,
     destroy() {
       hud.stop();
+      recorder?.destroy();
+      doc.removeEventListener('click', refreshRecorder, true);
+      doc.removeEventListener('input', refreshRecorder, true);
       doc.defaultView?.removeEventListener('scroll', onViewport, true);
       doc.defaultView?.removeEventListener('resize', onViewport);
       host.remove();
@@ -324,6 +382,19 @@ function styleSheet(doc: Document): HTMLStyleElement {
       outline-offset: 2px;
     }
     button:disabled { opacity: 0.45; cursor: default; }
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      margin-top: 8px;
+      font: 11px/1.35 ui-monospace, monospace;
+      color: #1b1f24;
+      background: #f4f1ea;
+      border: 0;
+      border-radius: 6px;
+      padding: 6px;
+      resize: vertical;
+    }
+    .recorder { margin-top: 8px; }
     .highlight {
       position: fixed;
       pointer-events: none;
@@ -335,7 +406,7 @@ function styleSheet(doc: Document): HTMLStyleElement {
   return style;
 }
 
-function panel(doc: Document): HTMLElement {
+function panel(doc: Document, recorder: boolean): HTMLElement {
   const wrap = doc.createElement('div');
   wrap.innerHTML = `
     <div class="highlight" data-hud-highlight hidden></div>
@@ -348,8 +419,20 @@ function panel(doc: Document): HTMLElement {
         <button type="button" data-hud-step>Step</button>
         <button type="button" data-hud-stop>Stop</button>
       </div>
+    <div class="recorder" data-hud-recorder hidden>
+        <div class="controls">
+          <button type="button" data-hud-record>Record</button>
+          <button type="button" data-hud-copy>Copy</button>
+          <button type="button" data-hud-download>Download</button>
+          <button type="button" data-hud-accept hidden>Add waits</button>
+        </div>
+        <p class="meta" data-hud-suggestions hidden></p>
+        <textarea data-hud-json readonly rows="8" aria-label="Recorded flow JSON"></textarea>
+      </div>
     </section>
   `;
+  const block = wrap.querySelector('[data-hud-recorder]') as HTMLElement | null;
+  if (block) block.hidden = !recorder;
   return wrap;
 }
 
@@ -363,5 +446,20 @@ function bindUi(shadow: ShadowRoot) {
     step: shadow.querySelector('[data-hud-step]') as HTMLButtonElement,
     stop: shadow.querySelector('[data-hud-stop]') as HTMLButtonElement,
     highlight: shadow.querySelector('[data-hud-highlight]') as HTMLElement,
+    recorder: shadow.querySelector('[data-hud-recorder]') as HTMLElement | null,
+    record: shadow.querySelector(
+      '[data-hud-record]',
+    ) as HTMLButtonElement | null,
+    copy: shadow.querySelector('[data-hud-copy]') as HTMLButtonElement | null,
+    download: shadow.querySelector(
+      '[data-hud-download]',
+    ) as HTMLButtonElement | null,
+    accept: shadow.querySelector(
+      '[data-hud-accept]',
+    ) as HTMLButtonElement | null,
+    suggestions: shadow.querySelector(
+      '[data-hud-suggestions]',
+    ) as HTMLElement | null,
+    json: shadow.querySelector('[data-hud-json]') as HTMLTextAreaElement,
   };
 }

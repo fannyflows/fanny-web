@@ -260,4 +260,71 @@ describe('createHud', () => {
     hud.destroy();
     expect(document.querySelector('[data-fanny-hud]')).toBeNull();
   });
+
+  it('records taps and typing, and masks password values', async () => {
+    document.body.innerHTML = `
+      <input data-testid="email" />
+      <input data-testid="password" type="password" />
+      <button data-testid="sign-in" type="button">Sign in</button>
+    `;
+    const hud = createHud({ enabled: true, recorder: true });
+    const root = shadowOf();
+    (root.querySelector('[data-hud-record]') as HTMLButtonElement).click();
+
+    const email = document.querySelector(
+      '[data-testid="email"]',
+    ) as HTMLInputElement;
+    email.value = 'reader@example.com';
+    email.dispatchEvent(new Event('input', { bubbles: true }));
+    const password = document.querySelector(
+      '[data-testid="password"]',
+    ) as HTMLInputElement;
+    password.value = 'secret-pass';
+    password.dispatchEvent(new Event('input', { bubbles: true }));
+    (
+      document.querySelector('[data-testid="sign-in"]') as HTMLButtonElement
+    ).click();
+
+    const json = (root.querySelector('[data-hud-json]') as HTMLTextAreaElement)
+      .value;
+    expect(json).toContain('"action": "ui.enterText"');
+    expect(json).toContain('"identifier": "email"');
+    expect(json).toContain('"text": "reader@example.com"');
+    expect(json).toContain('"text": "***"');
+    expect(json).not.toContain('secret-pass');
+    expect(json).toContain('"action": "ui.tap"');
+    expect(json).toContain('"identifier": "sign-in"');
+    const catalog = loadCatalog(JSON.parse(json)).catalog;
+    expect(catalog.flows[0]!.steps).toHaveLength(3);
+    hud.destroy();
+  });
+
+  it('suggests waitFor steps for elements that appear after an action', async () => {
+    document.body.innerHTML = `
+      <button data-testid="open" type="button">Open</button>
+    `;
+    document
+      .querySelector('[data-testid="open"]')!
+      .addEventListener('click', () => {
+        const banner = document.createElement('p');
+        banner.dataset.testid = 'ready';
+        banner.textContent = 'Ready';
+        document.body.append(banner);
+      });
+    const hud = createHud({ enabled: true, recorder: true });
+    const root = shadowOf();
+    (root.querySelector('[data-hud-record]') as HTMLButtonElement).click();
+    (
+      document.querySelector('[data-testid="open"]') as HTMLButtonElement
+    ).click();
+    await expect
+      .poll(() => root.querySelector('[data-hud-suggestions]')?.textContent)
+      .toContain('ready');
+    (root.querySelector('[data-hud-accept]') as HTMLButtonElement).click();
+    const json = (root.querySelector('[data-hud-json]') as HTMLTextAreaElement)
+      .value;
+    expect(json).toContain('"action": "ui.waitFor"');
+    expect(json).toContain('"identifier": "ready"');
+    hud.destroy();
+  });
 });
