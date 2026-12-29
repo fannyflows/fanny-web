@@ -504,4 +504,113 @@ describe('createHud', () => {
     expect(json).toContain('"identifier": "ready"');
     hud.destroy();
   });
+
+  it('shows a pace switch and demo narration for caption', async () => {
+    document.body.innerHTML = `<button data-testid="go">Go</button>`;
+    const hud = createHud({
+      enabled: true,
+      pace: 'demo',
+      paceControl: true,
+      paceTimings: {
+        highlightLeadInMs: 20,
+        highlightFadeOutMs: 0,
+        ensureVisibleMs: 0,
+        actionDwellMs: 0,
+        typeCharIntervalMs: 0,
+      },
+    });
+    const runner = createRunner({
+      enabled: true,
+      pace: () => hud.pace,
+      paceTimings: {
+        highlightLeadInMs: 20,
+        highlightFadeOutMs: 0,
+        ensureVisibleMs: 0,
+        actionDwellMs: 0,
+        typeCharIntervalMs: 0,
+      },
+      paceGate: (signal) => hud.waitPaceGate(signal),
+      dom: true,
+      hooks: hud.hooks,
+    });
+    const catalog = catalogOf([
+      {
+        id: 'tap',
+        name: 'Tap go',
+        caption: 'Press Go',
+        action: 'ui.tap',
+        params: { identifier: 'go' },
+      },
+    ]);
+
+    hud.pause();
+    const pending = hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+    const root = shadowOf();
+    expect(root.querySelector('[data-hud-pace]')).toBeTruthy();
+    expect(root.textContent).toContain('Follow');
+    expect(root.textContent).toContain('Fast');
+    expect(root.textContent).toContain('Demo');
+    await expect
+      .poll(() => document.querySelector('[data-fanny-narration]')?.textContent)
+      .toContain('Press Go');
+    hud.resume();
+    await pending;
+    expect(
+      document.querySelector('[data-fanny-narration]')?.textContent ?? '',
+    ).toBe('');
+    hud.destroy();
+  });
+
+  it('waits the highlight lead-in and aborts it on stop', async () => {
+    document.body.innerHTML = `<button data-testid="go">Go</button>`;
+    const hud = createHud({
+      enabled: true,
+      pace: 'follow',
+      paceTimings: {
+        highlightLeadInMs: 200,
+        highlightFadeOutMs: 0,
+        ensureVisibleMs: 0,
+        actionDwellMs: 0,
+        typeCharIntervalMs: 0,
+      },
+    });
+    const runner = createRunner({
+      enabled: true,
+      pace: () => hud.pace,
+      paceTimings: {
+        highlightLeadInMs: 200,
+        highlightFadeOutMs: 0,
+        ensureVisibleMs: 0,
+        actionDwellMs: 0,
+        typeCharIntervalMs: 0,
+      },
+      paceGate: (signal) => hud.waitPaceGate(signal),
+      dom: true,
+      hooks: hud.hooks,
+    });
+    const catalog = catalogOf([
+      {
+        id: 'tap',
+        name: 'Tap go',
+        action: 'ui.tap',
+        params: { identifier: 'go' },
+      },
+    ]);
+    const pending = hud.run((signal) =>
+      runner.runFlow('main', { catalog, signal }),
+    );
+    await expect
+      .poll(() =>
+        shadowOf()
+          .querySelector('[data-hud-highlight]')
+          ?.hasAttribute('hidden'),
+      )
+      .toBe(false);
+    hud.stop();
+    const result = await pending;
+    expect(result.status).toBe('cancelled');
+    hud.destroy();
+  });
 });

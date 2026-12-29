@@ -29,11 +29,16 @@ export function createDomDriver(
   const pollInterval = options.pollInterval ?? 50;
   const defaultTimeout = options.defaultTimeout ?? 15;
 
+  const paceOption = options.pace;
   const env: ActionEnv = {
     getRoot: () => resolveRoot(options.root),
     testIdAttribute,
     pollInterval,
     defaultTimeout,
+    getPace: () =>
+      typeof paceOption === 'function' ? paceOption() : (paceOption ?? 'fast'),
+    paceTimings: options.paceTimings,
+    paceGate: options.paceGate,
     resolveL10n: options.resolveL10n,
     confirm: options.confirm,
     ask: options.ask,

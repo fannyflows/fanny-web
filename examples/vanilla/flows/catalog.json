@@ -9,30 +9,35 @@
         {
           "id": "email",
           "name": "Email",
+          "caption": "Enter the email",
           "action": "ui.enterText",
           "params": { "identifier": "email", "text": "reader@example.com" }
         },
         {
           "id": "password",
           "name": "Password",
+          "caption": "Enter the password",
           "action": "ui.enterText",
           "params": { "identifier": "password", "text": "secret-pass" }
         },
         {
           "id": "submit",
           "name": "Sign in",
+          "caption": "Tap Sign in",
           "action": "ui.tap",
           "params": { "identifier": "sign-in" }
         },
         {
           "id": "list",
           "name": "Wait for list",
+          "caption": "Wait for the note list",
           "action": "ui.waitFor",
           "params": { "identifier": "note-list", "timeoutSeconds": 2 }
         },
         {
           "id": "greet",
           "name": "Read greeting",
+          "caption": "Read the greeting",
           "action": "ui.readText",
           "params": { "identifier": "greeting" },
           "extract": { "greeting": "text" },
@@ -41,6 +46,7 @@
         {
           "id": "open",
           "name": "Open Alpha",
+          "caption": "Open the Alpha note",
           "action": "ui.tap",
           "params": { "identifier": "note-alpha" },
           "require": [
@@ -53,6 +59,7 @@
         {
           "id": "detail",
           "name": "Wait for detail",
+          "caption": "Wait for the note detail",
           "action": "ui.waitFor",
           "params": { "identifier": "detail-title", "timeoutSeconds": 2 },
           "expect": [{ "path": "status", "equals": "ok" }]
@@ -67,6 +74,7 @@
         {
           "id": "miss",
           "name": "Missing banner",
+          "caption": "Look for a banner that is not there",
           "action": "ui.waitFor",
           "params": {
             "text": "This banner is not on the page",
@@ -77,12 +85,14 @@
         {
           "id": "still-login",
           "name": "Login form remains",
+          "caption": "Confirm the login form is still there",
           "action": "ui.waitFor",
           "params": { "identifier": "login-form", "timeoutSeconds": 1 }
         },
         {
           "id": "reset",
           "name": "Reset form",
+          "caption": "Clear the email field",
           "action": "ui.enterText",
           "params": { "identifier": "email", "text": "" },
           "alwaysRun": true

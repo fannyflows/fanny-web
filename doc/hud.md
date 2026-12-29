@@ -7,10 +7,16 @@ when the same development or feature flag that enables the runner is on.
 import { createHud, createRunner, loadCatalog } from 'fanny-web';
 
 const { catalog } = loadCatalog(json);
-const hud = createHud({ enabled: import.meta.env.DEV });
+const hud = createHud({
+  enabled: import.meta.env.DEV,
+  pace: 'demo',
+  paceControl: true,
+});
 const runner = createRunner({
   enabled: import.meta.env.DEV,
   catalog,
+  pace: () => hud.pace,
+  paceGate: (signal) => hud.waitPaceGate(signal),
   dom: true,
   hooks: hud.hooks,
 });
@@ -20,6 +26,17 @@ await hud.run((signal) => runner.runFlow('checkout', { signal }));
 
 When `enabled` is false, `createHud` mounts nothing and `run` just calls
 the work with a fresh signal.
+
+## Pace
+
+`pace` matches Flutter `UiFlowPace`: `fast` (default, no artificial delay),
+`follow` (watchable highlight lead-in and scroll), and `demo` (longer
+lead-in, action dwell, character-by-character typing, tap cue, and a
+lower-third narration from the step `caption` or `name`). Pass
+`paceControl: true` to show Follow / Fast / Demo on the HUD. Wire
+`pace: () => hud.pace` and `paceGate` into `createRunner` so the DOM driver
+uses the same pace. `demoLoop: true` restarts the `run()` work while pace
+is Demo; Stop ends the loop. Password values stay masked while typing.
 
 ## What it shows
 
@@ -32,11 +49,12 @@ starts, then shows:
 - a compact list of step results
 - a highlight around the current target element
 - Pause / Resume, Step, and Stop
+- optional Follow / Fast / Demo when `paceControl` is on
 
-Pause and Step hold the runner in `onStepStart`. Stop aborts the
-`AbortSignal` passed to the current `run()` callback. Wrap several flows in
-one `run()` if Stop should cancel the whole batch. Password values stay
-`***` in the result list.
+Pause and Step hold the runner in `onStepStart` (and during pace delays).
+Stop aborts the `AbortSignal` passed to the current `run()` callback. Wrap
+several flows in one `run()` if Stop should cancel the whole batch.
+Password values stay `***` in the result list.
 
 When a run finishes, the HUD switches to a Finished summary: flow count,
 overall status, and one line per flow with its status and step counts

@@ -1,3 +1,5 @@
+import type { PaceTimings, UiFlowPace } from '../pace.js';
+
 /** Host options for {@link createDomDriver}. */
 export type DomDriverOptions = {
   /**
@@ -17,6 +19,15 @@ export type DomDriverOptions = {
    * Default 15 (Flutter `UiFlowConfig.waitTimeout`).
    */
   defaultTimeout?: number;
+  /**
+   * Live pace (Flutter `UiFlowPace`). Default `fast`.
+   * Pass a getter when the HUD can change pace mid-run.
+   */
+  pace?: UiFlowPace | (() => UiFlowPace);
+  /** Override pace timings (tests / short demos). */
+  paceTimings?: Partial<PaceTimings>;
+  /** Pause/step gate while typing or dwelling. */
+  paceGate?: (signal: AbortSignal) => Promise<void>;
   /** Resolve a portable `l10n` key to visible text. */
   resolveL10n?: (key: string) => string | undefined;
   /** Host confirm UI for `ui.confirm`. Falls back to `window.confirm`. */

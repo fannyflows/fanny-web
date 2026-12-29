@@ -216,3 +216,34 @@ test('runs the sample flows', async ({ page }, testInfo) => {
 
   await expect(page.getByText('Finished')).toBeVisible();
 });
+
+test('demo pace shows intermediate steps before Finished', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'chromium' &&
+      testInfo.project.name !== 'webkit-iphone',
+    'Pace coverage runs on Chromium and WebKit iPhone',
+  );
+
+  await page.goto('/?fanny=1');
+  await expect(page.getByTestId('run-flows')).toBeVisible();
+  await page.waitForFunction(() => Boolean(window.fannyExample));
+
+  await page.evaluate(() => window.fannyExample!.setPace('demo'));
+  const pending = page.evaluate(() => window.fannyExample!.runAll());
+
+  const hud = page.locator('[data-fanny-hud]');
+  await expect(hud).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Demo' })).toBeVisible();
+  await expect(page.getByText('ui.enterText')).toBeVisible();
+  await expect(page.getByText('Finished')).toHaveCount(0);
+  await expect(page.locator('[data-fanny-narration]')).toContainText(
+    'Enter the email',
+  );
+
+  const report = await pending;
+  expect(report.results).toHaveLength(2);
+  expect(report.results[0]!.status).toBe('pass');
+  await expect(page.getByText('Finished')).toBeVisible();
+});

@@ -61,6 +61,7 @@ const required = [
   ['intro section', /data-testid="demo-intro"/],
   ['intro heading', /<h1>\s*Fanny Web demo\s*<\/h1>/],
   ['intro body', /Fanny Flow Format sample flows/],
+  ['intro pace', /Demo pace/],
 ];
 
 for (const [label, pattern] of required) {

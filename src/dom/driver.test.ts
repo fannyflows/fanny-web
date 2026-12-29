@@ -219,6 +219,86 @@ describe('DOM actions', () => {
     expect(events).toEqual(['input', 'change']);
   });
 
+  it('types character by character in demo pace', async () => {
+    document.body.innerHTML = `<input data-testid="email" />`;
+    const input = document.querySelector('input') as HTMLInputElement;
+    const values: string[] = [];
+    input.addEventListener('input', () => values.push(input.value));
+    const runner = createRunner({
+      enabled: true,
+      pace: 'demo',
+      paceTimings: {
+        typeCharIntervalMs: 5,
+        actionDwellMs: 0,
+        highlightLeadInMs: 0,
+        ensureVisibleMs: 0,
+      },
+      dom: true,
+    });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'type',
+              name: 'Type',
+              action: 'ui.enterText',
+              params: { identifier: 'email', text: 'ab' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(values).toEqual(['a', 'ab']);
+    expect(input.value).toBe('ab');
+  });
+
+  it('aborts mid-typing when the signal fires', async () => {
+    document.body.innerHTML = `<input data-testid="email" />`;
+    const controller = new AbortController();
+    const runner = createRunner({
+      enabled: true,
+      pace: 'demo',
+      paceTimings: {
+        typeCharIntervalMs: 30,
+        actionDwellMs: 0,
+        highlightLeadInMs: 0,
+        ensureVisibleMs: 0,
+      },
+      dom: true,
+    });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'type',
+              name: 'Type',
+              action: 'ui.enterText',
+              params: { identifier: 'email', text: 'abcdefghij' },
+            },
+          ],
+        },
+      ],
+    });
+    const pending = runner.runFlow('main', {
+      catalog,
+      signal: controller.signal,
+    });
+    await new Promise((r) => setTimeout(r, 55));
+    controller.abort();
+    const result = await pending;
+    expect(result.status).toBe('cancelled');
+    const value = (document.querySelector('input') as HTMLInputElement).value;
+    expect(value.length).toBeLessThan(10);
+  });
+
   it('masks password values in results and hooks', async () => {
     document.body.innerHTML = `<input data-testid="pw" type="password" />`;
     const seen: string[] = [];
