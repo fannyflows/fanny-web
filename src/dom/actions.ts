@@ -1,4 +1,10 @@
 import type { ActionContext, ActionHandler } from '../runner/types.js';
+import {
+  paceDelay,
+  paceTimings,
+  type PaceTimings,
+  type UiFlowPace,
+} from '../pace.js';
 import type { DomDriverOptions } from './types.js';
 import {
   describeFinder,
@@ -21,11 +27,49 @@ export type ActionEnv = {
   testIdAttribute: string;
   pollInterval: number;
   defaultTimeout: number;
+  getPace: () => UiFlowPace;
+  paceTimings?: Partial<PaceTimings>;
+  paceGate?: (signal: AbortSignal) => Promise<void>;
   resolveL10n?: DomDriverOptions['resolveL10n'];
   confirm?: DomDriverOptions['confirm'];
   ask?: DomDriverOptions['ask'];
   captureScreenshot?: DomDriverOptions['captureScreenshot'];
 };
+
+function timingsOf(env: ActionEnv): PaceTimings {
+  const pace = env.getPace();
+  // Keep Fast at zero delay; follow/demo accept test overrides.
+  if (pace === 'fast') return paceTimings('fast');
+  return paceTimings(pace, env.paceTimings);
+}
+
+async function ensureVisible(
+  el: Element,
+  env: ActionEnv,
+  signal: AbortSignal,
+): Promise<void> {
+  const ms = timingsOf(env).ensureVisibleMs;
+  if (el instanceof HTMLElement) {
+    el.scrollIntoView?.({
+      block: 'center',
+      inline: 'nearest',
+      behavior: ms > 0 ? 'smooth' : 'auto',
+    });
+  }
+  if (ms > 0) {
+    await paceDelay(ms, { signal, gate: env.paceGate });
+  }
+}
+
+async function afterVisualAction(
+  env: ActionEnv,
+  signal: AbortSignal,
+): Promise<void> {
+  const dwell = timingsOf(env).actionDwellMs;
+  if (dwell > 0) {
+    await paceDelay(dwell, { signal, gate: env.paceGate });
+  }
+}
 
 function finderCtx(env: ActionEnv, ctx: ActionContext, selector?: string) {
   return {
@@ -110,6 +154,52 @@ function enterTextOn(el: Element, text: string): void {
   );
 }
 
+function setFieldValue(el: Element, text: string): void {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    if (el.disabled || el.readOnly) {
+      throw new Error('Cannot enter text: the field is disabled or read-only');
+    }
+    setNativeValue(el, text);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  if (el instanceof HTMLElement && el.isContentEditable) {
+    el.textContent = text;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  throw new Error(
+    'enterText target is not an input, textarea, or contenteditable',
+  );
+}
+
+async function enterTextPaced(
+  el: Element,
+  text: string,
+  env: ActionEnv,
+  signal: AbortSignal,
+): Promise<void> {
+  const interval = timingsOf(env).typeCharIntervalMs;
+  if (el instanceof HTMLElement) el.focus();
+  if (interval <= 0 || text.length === 0) {
+    enterTextOn(el, text);
+    return;
+  }
+  let built = '';
+  for (const ch of text) {
+    if (signal.aborted) {
+      const err = new Error('The operation was aborted.');
+      err.name = 'AbortError';
+      throw err;
+    }
+    if (env.paceGate) await env.paceGate(signal);
+    built += ch;
+    setFieldValue(el, built);
+    await paceDelay(interval, { signal, gate: env.paceGate });
+  }
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 function collectTexts(el: Element): string[] {
   const texts: string[] = [];
   const own = visibleText(el).trim();
@@ -182,13 +272,14 @@ export function createDomHandlers(
   const tap: ActionHandler = async (params, ctx) => {
     const wait = await waitMatch(params, env, ctx, false);
     const el = wait.element;
-    if (el instanceof HTMLElement) el.scrollIntoView?.({ block: 'nearest' });
+    await ensureVisible(el, env, ctx.signal);
     const pool = findElements(params, {
       ...finderCtx(env, ctx, selectorFor(ctx)),
       requireVisible: true,
     });
     const target = pool.picked ?? el;
     clickElement(target);
+    await afterVisualAction(env, ctx.signal);
     return ok('tap', {
       matched: describeFinder(params, selectorFor(ctx)),
       matchedCount: wait.matchedCount,
@@ -197,6 +288,7 @@ export function createDomHandlers(
 
   const doubleTap: ActionHandler = async (params, ctx) => {
     const wait = await waitMatch(params, env, ctx, true);
+    await ensureVisible(wait.element, env, ctx.signal);
     clickElement(wait.element);
     clickElement(wait.element);
     wait.element.dispatchEvent(
@@ -206,6 +298,7 @@ export function createDomHandlers(
         view: window,
       }),
     );
+    await afterVisualAction(env, ctx.signal);
     return ok('doubleTap', {
       matched: describeFinder(params, selectorFor(ctx)),
       matchedCount: wait.matchedCount,
@@ -214,6 +307,7 @@ export function createDomHandlers(
 
   const longPress: ActionHandler = async (params, ctx) => {
     const wait = await waitMatch(params, env, ctx, true);
+    await ensureVisible(wait.element, env, ctx.signal);
     const holdMs =
       typeof params.holdMs === 'number' && params.holdMs >= 0
         ? params.holdMs
@@ -241,6 +335,7 @@ export function createDomHandlers(
     el.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
     );
+    await afterVisualAction(env, ctx.signal);
     return ok('longPress', {
       matched: describeFinder(params, selectorFor(ctx)),
       matchedCount: wait.matchedCount,
@@ -256,7 +351,9 @@ export function createDomHandlers(
     const finderParams = { ...params };
     delete finderParams.text;
     const wait = await waitMatch(finderParams, env, ctx, true);
-    enterTextOn(wait.element, text);
+    await ensureVisible(wait.element, env, ctx.signal);
+    await enterTextPaced(wait.element, text, env, ctx.signal);
+    await afterVisualAction(env, ctx.signal);
     const sensitive = isPasswordField(wait.element);
     return ok('enterText', {
       matched: describeFinder(finderParams, selectorFor(ctx)),

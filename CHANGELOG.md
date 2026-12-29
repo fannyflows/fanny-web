@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Pace: `pace: 'fast' | 'follow' | 'demo'` (Flutter `UiFlowPace`) with the
+  same lead-in, fade, scroll, dwell, and typing timings; HUD Follow / Fast /
+  Demo switch when enabled; Demo narration from step `caption` / `name`
+- Docs: [doc/hud.md](./doc/hud.md), [doc/runner.md](./doc/runner.md),
+  [doc/example.md](./doc/example.md), [README.md](./README.md)
 - SEO: README intro and badges, package metadata, and indexable demo HTML
   with title, description, canonical, Open Graph, and Twitter tags
 - Docs: [README.md](./README.md), [doc/example.md](./doc/example.md)

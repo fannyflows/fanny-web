@@ -21,7 +21,7 @@ if (isDemoBuild()) {
       'This page runs Fanny Flow Format sample flows in the browser, with the run HUD turned on.';
     const how = document.createElement('p');
     how.textContent =
-      'Tap Run sample flows. The first flow signs in and opens a note. The second shows a soft failure and cleanup. Use Pause, Step, and Stop on the HUD while a flow is running; Stop ends the whole batch. When the batch finishes, the HUD shows a Finished summary. Close hides it. Add ?fanny=0 to the address to view the page with Fanny off.';
+      'Tap Run sample flows. The demo starts in Demo pace so each step is easy to follow, with a short caption under the page. Use Follow, Fast, or Demo on the HUD to change the pace. Pause, Step, and Stop work while a flow is running; Stop ends the whole batch. When the batch finishes, the HUD shows a Finished summary. Close hides it. Add ?fanny=0 to the address to view the page with Fanny off.';
     intro.append(heading, lead, how);
     root.before(intro);
   }
@@ -32,6 +32,7 @@ declare global {
     fannyExample?: {
       runAll: () => Promise<ExampleRunReport>;
       pause: () => void;
+      setPace: (pace: 'follow' | 'fast' | 'demo') => void;
     };
   }
 }
@@ -48,8 +49,13 @@ if (isFannyEnabled()) {
   document.body.append(toolbar);
 
   const start = async () => {
-    const { runSampleFlows, pauseExampleHud } = await import('./run-flows.js');
-    window.fannyExample = { runAll: runSampleFlows, pause: pauseExampleHud };
+    const { runSampleFlows, pauseExampleHud, setExamplePace } =
+      await import('./run-flows.js');
+    window.fannyExample = {
+      runAll: runSampleFlows,
+      pause: pauseExampleHud,
+      setPace: setExamplePace,
+    };
     button.addEventListener('click', () => {
       void runSampleFlows();
     });

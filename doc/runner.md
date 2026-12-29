@@ -12,6 +12,7 @@ const runner = createRunner({
   enabled: import.meta.env.DEV, // or your feature flag
   catalog,
   platform: 'web',
+  pace: 'fast', // or 'follow' / 'demo' (Flutter UiFlowPace)
   dom: true, // portable ui.* actions; see doc/dom.md
 });
 
@@ -73,6 +74,16 @@ Format 1.0 stores `mutates` only on the **flow** (boolean metadata, default
 On web, `{ mutates: true }` on `registerAction` is a runtime option: the
 runner may call `confirmMutatingAction` before that handler. Separately,
 portable `ui.confirm` asks the person Yes/No and fails the step on No.
+
+## Pace
+
+`pace: 'fast' | 'follow' | 'demo'` (default `fast`) matches Flutter
+`UiFlowPace`. Fast has no artificial delay. Follow highlights and scrolls
+before actions. Demo adds dwell after visual actions, types
+`ui.enterText` character by character, and pairs with the HUD narration.
+Pass a getter when the HUD can change pace mid-run, and `paceGate` so
+pause/step apply during those delays. `paceTimings` overrides the
+millisecond budgets (useful in tests). See [HUD](./hud.md).
 
 ## Hooks
 

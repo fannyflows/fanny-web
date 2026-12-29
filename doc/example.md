@@ -41,9 +41,11 @@ Sample catalog: `examples/vanilla/flows/catalog.json` (format 1.0).
 With the flag on, the page exposes `window.fannyExample.runAll()` and a
 **Run sample flows** button. The HUD appears while those flows run. Both
 sample flows share one HUD `run()` session, so Stop ends the whole batch.
-After a run, the HUD shows a Finished summary for both flows. Close hides
-the HUD. On a phone-sized screen the HUD docks at the top and leaves space
-for the page content.
+The static demo build starts in Demo pace with Follow / Fast / Demo on the
+HUD and short step captions in the sample catalog. After a run, the HUD
+shows a Finished summary for both flows. Close hides the HUD. On a
+phone-sized screen the HUD docks at the top and leaves space for the page
+content.
 
 ## Browser check
 
@@ -54,7 +56,8 @@ npm run test:e2e
 
 The check starts the example and runs projects for Chromium and WebKit with
 the iPhone device descriptor. It asserts sample outcomes, password masking,
-and that Pause, Step, and Stop complete a run on the phone viewport.
+Pause / Step / Stop on the phone viewport, and that Demo pace shows
+intermediate steps before the Finished summary.
 
 ## Safety
 
