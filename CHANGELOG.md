@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- CI: the Browser flows job caches Playwright browsers, retries a stalled
+  Chromium and WebKit install, and stops the install after 8 minutes
 - Example: Field desk UI and host catalog match Flutter — login spacing,
   42px text buttons, 34px compact buttons, centered job loader, inbox fill,
   board dividers, centered empty-done hint, app bar title spacing and
