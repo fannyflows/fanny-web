@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Demo: Field desk fills the viewport from the top (no page intro above the
+  app), matching the Flutter live demo. SEO stays in `<head>` plus a
+  `<noscript>` description — no CSS-hidden copy
 - MCP: `fanny-web-mcp` stdio server and tree-shakeable `fanny-web/mcp-bridge`
   page client. The page connects to a loopback WebSocket (`127.0.0.1` + token)
   when Fanny is on. Tools mirror Flutter `fanny_mcp` (`fanny_ping`,
