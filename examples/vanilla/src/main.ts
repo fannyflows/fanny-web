@@ -69,6 +69,8 @@ if (isFannyEnabled()) {
       pace = state.pace;
       setExamplePace(state.pace);
     });
+    const { bootMcpBridge } = await import('./mcp-bridge-boot.js');
+    await bootMcpBridge();
   };
   void start();
 }

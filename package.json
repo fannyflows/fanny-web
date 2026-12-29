@@ -41,6 +41,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./mcp-bridge": {
+      "types": "./dist/mcp-bridge/index.d.ts",
+      "import": "./dist/mcp-bridge/index.js",
+      "require": "./dist/mcp-bridge/index.cjs"
     }
   },
   "files": [
@@ -51,24 +56,28 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsup",
-    "test": "vitest run",
+    "build": "tsup && npm run build --prefix mcp",
+    "build:mcp": "npm run build --prefix mcp",
+    "test": "vitest run && npm run test --prefix mcp",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run typecheck --prefix mcp",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:schema": "node scripts/check-schema-sync.mjs",
+    "check:pack": "node scripts/check-pack.mjs",
     "sync:field-desk-flows": "node scripts/sync-field-desk-flows.mjs",
     "example:dev": "vite --config examples/vanilla/vite.config.ts",
     "build:demo": "vite build --config examples/vanilla/vite.config.ts --mode demo",
     "example:typecheck": "tsc -p examples/vanilla/tsconfig.json --noEmit",
     "test:e2e": "playwright test",
-    "hud:parity-shots": "node scripts/hud-parity-shots.mjs"
+    "hud:parity-shots": "node scripts/hud-parity-shots.mjs",
+    "mcp": "node mcp/dist/cli.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.13.10",
+    "@types/ws": "^8.18.0",
     "eslint": "^9.22.0",
     "eslint-config-prettier": "^10.1.1",
     "jsdom": "^26.0.0",
@@ -79,6 +88,7 @@
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.26.1",
     "vite": "^6.2.2",
-    "vitest": "^3.0.8"
+    "vitest": "^3.0.8",
+    "ws": "^8.18.0"
   }
 }
