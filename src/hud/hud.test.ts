@@ -394,9 +394,9 @@ describe('createHud', () => {
     expect(pause.tabIndex).toBeGreaterThanOrEqual(0);
     expect(step.tabIndex).toBeGreaterThanOrEqual(0);
     expect(stop.tabIndex).toBeGreaterThanOrEqual(0);
-    expect(pause.textContent).toMatch(/pause|resume/i);
-    expect(step.textContent).toMatch(/step/i);
-    expect(stop.textContent).toMatch(/stop/i);
+    expect(pause.getAttribute('aria-label')).toMatch(/pause|resume/i);
+    expect(step.getAttribute('aria-label')).toMatch(/step/i);
+    expect(stop.getAttribute('aria-label')).toMatch(/stop/i);
 
     pause.focus();
     expect(pause.matches(':focus') || root.activeElement === pause).toBe(true);
@@ -428,7 +428,7 @@ describe('createHud', () => {
     expect(
       document.head.querySelector('style:not([data-test-host])'),
     ).toBeNull();
-    expect(shadowOf().querySelector('style')?.textContent).toContain('.panel');
+    expect(shadowOf().querySelector('style')?.textContent).toContain('.shell');
     const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
     expect(host.style.getPropertyValue('display')).toBe('block');
 

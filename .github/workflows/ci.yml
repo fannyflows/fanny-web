@@ -65,6 +65,19 @@ jobs:
       - name: End-to-end sample flows
         run: npm run test:e2e
 
+      - name: HUD Flutter parity screenshots
+        run: npm run hud:parity-shots
+        env:
+          HUD_PARITY_OUT: artifacts/hud-parity
+
+      - name: Upload HUD parity screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hud-flutter-parity
+          path: artifacts/hud-parity
+          if-no-files-found: warn
+
   demo:
     name: Live demo build
     runs-on: ubuntu-latest

@@ -16,13 +16,21 @@ import type {
   StepStartEvent,
   StepRunResult,
 } from '../runner/types.js';
-import type { FannyStep } from '../types.js';
+import type { FannyFlow, FannyStep } from '../types.js';
 import { createHudRecorder, type HudRecorder } from './recorder.js';
+import { HudColors, HudMetrics, HUD_OPACITY } from './theme.js';
 
 const HOST_ATTR = 'data-fanny-hud';
 const NARRATION_ATTR = 'data-fanny-narration';
 const NARROW_QUERY = '(max-width: 480px)';
 const PAGE_INSET_PROP = 'padding-top';
+const OVERLAY_BG = (() => {
+  const hex = HudColors.overlaySurface.replace('#', '');
+  const r = Number.parseInt(hex.slice(0, 2), 16);
+  const g = Number.parseInt(hex.slice(2, 4), 16);
+  const b = Number.parseInt(hex.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${HUD_OPACITY})`;
+})();
 
 export type CreateHudOptions = {
   /** Feature flag. When false, the HUD is not mounted. */
@@ -102,7 +110,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
   const host = doc.createElement('div');
   host.setAttribute(HOST_ATTR, '');
   host.hidden = !options.recorder;
-  applyHostChrome(host, Boolean(options.recorder));
+  applyHostChrome(host, Boolean(options.recorder), undefined);
 
   const shadow = host.attachShadow({ mode: 'open' });
   shadow.append(
@@ -130,6 +138,16 @@ export function createHud(options: CreateHudOptions): FannyHud {
   let results: StepRunResult[] = [];
   let flowSummaries: FlowSummary[] = [];
   let expanded = true;
+  let toolsOpen = false;
+  let expandedBeforePause = true;
+  let collapsedByPause = false;
+  let currentStepIndex = 0;
+  let currentStepTotal = 0;
+  let currentFlow: FannyFlow | undefined;
+  let currentStepLabel = '';
+  let liveCaptionText = '';
+  let flowsStarted = 0;
+  let dragOrigin: { left: number; top: number } | undefined;
 
   const setNarration = (text: string | null): void => {
     if (!text) {
@@ -141,40 +159,134 @@ export function createHud(options: CreateHudOptions): FannyHud {
     narration.textContent = text;
   };
 
+  const statusLabel = (): string => {
+    if (!running) return ui.status.dataset.final || 'idle';
+    if (paused) return 'Paused';
+    return ui.status.dataset.live || 'running';
+  };
+
+  const finishedLabel = (): string => {
+    const status = batchStatus(flowSummaries);
+    if (status === 'pass') {
+      const steps = flowSummaries.reduce(
+        (n, flow) =>
+          n +
+          flow.counts.success +
+          flow.counts.failed +
+          flow.counts.flaky +
+          flow.counts.blocked +
+          flow.counts.skipped,
+        0,
+      );
+      return `Passed (${steps} steps)`;
+    }
+    if (status === 'cancelled') return 'Cancelled';
+    return 'Finished';
+  };
+
   const render = (): void => {
     const showingSummary = !running && flowSummaries.length > 0;
     const narrow = isNarrow(doc);
+    const flowName = ui.flow.dataset.name || '—';
+    const action = ui.action.dataset.value || '—';
+
     if (showingSummary) {
       ui.flow.textContent = 'Finished';
-      ui.action.textContent =
+      ui.flow.dataset.name = 'Finished';
+      ui.badge.textContent =
         flowSummaries.length === 1 ? '1 flow' : `${flowSummaries.length} flows`;
+      ui.badge.hidden = false;
+      ui.detail.textContent = finishedLabel();
       ui.status.textContent = batchStatus(flowSummaries);
+      ui.statusIcon.textContent =
+        batchStatus(flowSummaries) === 'pass' ? '✓' : '✕';
       ui.results.replaceChildren(
         ...flowSummaries.map((summary) => summaryRow(doc, summary)),
       );
-      const showDetails = !narrow || expanded;
-      ui.results.hidden = !showDetails;
-      ui.details.hidden = !narrow;
-      ui.details.textContent = expanded ? 'Hide' : 'Details';
-      setNarration(null);
-    } else {
-      ui.flow.textContent = ui.flow.dataset.name || '—';
-      ui.action.textContent = ui.action.dataset.value || '—';
-      ui.status.textContent = statusLabel();
+      const showPanel = expanded && !toolsOpen;
+      ui.stepsPanel.hidden = !showPanel;
       ui.results.hidden = false;
+      setNarration(null);
+      liveCaptionText = '';
+      ui.liveCaption.hidden = true;
+    } else {
+      ui.flow.textContent = flowName;
+      const progress =
+        currentStepTotal > 0
+          ? `${Math.min(currentStepIndex + 1, currentStepTotal)}/${currentStepTotal}`
+          : '';
+      // Flutter shows a batch badge (n/total). Web has no batch total API yet,
+      // so show an ordinal only when more than one flow has started.
+      if (flowsStarted > 1) {
+        ui.badge.textContent = `${flowsStarted}`;
+        ui.badge.hidden = false;
+      } else {
+        ui.badge.hidden = true;
+      }
+      const stepLabel = currentStepLabel || action;
+      const core = paused
+        ? 'Paused'
+        : progress
+          ? `${progress} · ${stepLabel}`
+          : stepLabel !== '—'
+            ? stepLabel
+            : statusLabel();
+      ui.detail.textContent =
+        !paused && currentPace === 'fast' && running && core !== 'Paused'
+          ? `Fast · ${core}`
+          : core;
+      ui.status.textContent = statusLabel();
+      ui.statusIcon.textContent = running ? '●' : '—';
       ui.results.replaceChildren(
-        ...results.map((step) => resultRow(doc, step)),
+        ...stepListRows(doc, currentFlow, results, currentStepIndex, running),
       );
-      ui.details.hidden = true;
+      ui.stepsPanel.hidden = !expanded || toolsOpen;
+      ui.results.hidden = false;
+      if (!expanded && currentPace === 'follow' && running && liveCaptionText) {
+        ui.liveCaption.textContent = liveCaptionText;
+        ui.liveCaption.hidden = false;
+      } else {
+        ui.liveCaption.hidden = true;
+      }
     }
+
+    ui.chevron.textContent = expanded ? '▾' : '▴';
+    ui.chevron.setAttribute(
+      'aria-label',
+      expanded ? 'Collapse list' : 'Expand list',
+    );
+    ui.toolsPanel.hidden = !toolsOpen || !showPace;
+    ui.tools.hidden = !showPace;
+    ui.tools.setAttribute('aria-pressed', toolsOpen ? 'true' : 'false');
+    ui.tools.classList.toggle('active', toolsOpen);
+
     ui.pause.disabled = !running;
-    ui.pause.textContent = paused ? 'Resume' : 'Pause';
+    ui.pause.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+    ui.pause.title = paused ? 'Resume' : 'Pause';
+    ui.pause.textContent = paused ? '▶' : '⏸';
+    ui.pause.hidden = showingSummary;
     ui.step.disabled = !running;
+    ui.step.hidden = showingSummary;
     ui.stop.disabled = !running;
+    ui.stop.hidden = showingSummary;
+    // Finished chrome: hide Tools / chevron on narrow so Close stays on-screen.
+    ui.tools.hidden = showingSummary || !showPace;
+    ui.chevron.hidden = showingSummary && narrow;
     ui.close.hidden = running;
     ui.close.disabled = running;
+    ui.close.classList.toggle('text-btn', showingSummary && narrow);
+    ui.close.textContent = showingSummary && narrow ? 'Close' : '✕';
+
+    const progressValue =
+      currentStepTotal > 0
+        ? Math.min(currentStepIndex + 1, currentStepTotal) / currentStepTotal
+        : showingSummary
+          ? 1
+          : 0;
+    ui.progress.style.width = `${Math.round(progressValue * 100)}%`;
+    ui.progressTrack.hidden = !(running || showingSummary);
+
     if (ui.pace) {
-      ui.pace.hidden = !showPace;
       for (const button of ui.pace.querySelectorAll('button')) {
         const value = button.getAttribute('data-pace');
         button.setAttribute(
@@ -185,6 +297,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       }
     }
     if (recorder && ui.record && ui.json && ui.suggestions && ui.accept) {
+      ui.recorder.hidden = false;
       ui.record.textContent = recorder.recording ? 'Stop recording' : 'Record';
       ui.json.value = recorder.catalogJson();
       const suggested = recorder.suggestions();
@@ -193,15 +306,22 @@ export function createHud(options: CreateHudOptions): FannyHud {
         ? `Suggested waits: ${suggested.map((step) => step.params.identifier).join(', ')}`
         : '';
       ui.accept.hidden = suggested.length === 0;
+    } else if (ui.recorder) {
+      ui.recorder.hidden = true;
+    }
+    // Legacy aliases used by older tests / e2e text queries.
+    ui.action.textContent = showingSummary
+      ? flowSummaries.length === 1
+        ? '1 flow'
+        : `${flowSummaries.length} flows`
+      : action;
+    if (ui.details) {
+      ui.details.hidden = !(showingSummary && narrow);
+      ui.details.textContent = expanded ? 'Hide' : 'Details';
     }
     placeHighlight();
     syncPageInset();
-  };
-
-  const statusLabel = (): string => {
-    if (!running) return ui.status.dataset.final || 'idle';
-    if (paused) return 'paused';
-    return ui.status.dataset.live || 'running';
+    void narrow;
   };
 
   const release = (): void => {
@@ -231,7 +351,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       clearPageInset();
       return;
     }
-    const panelEl = shadow.querySelector('.panel') as HTMLElement | null;
+    const panelEl = shadow.querySelector('.shell') as HTMLElement | null;
     const height = panelEl?.getBoundingClientRect().height ?? 0;
     const inset = Math.ceil(height + 8);
     doc.documentElement.style.setProperty(
@@ -263,11 +383,19 @@ export function createHud(options: CreateHudOptions): FannyHud {
     async onStepStart(event: StepStartEvent) {
       if (event.index === 0 && event.attempt === 0) {
         results = [];
+        currentFlow = event.flow;
+        flowsStarted += 1;
       }
       ui.flow.dataset.name = event.flow.name;
       ui.action.dataset.value = event.step.action;
+      currentStepLabel = event.step.name?.trim() || event.step.action;
       ui.status.dataset.live = 'running';
       ui.status.dataset.final = '';
+      currentStepIndex = event.index;
+      currentStepTotal = event.flow.steps.length;
+      liveCaptionText = `Step ${event.index + 1}/${event.flow.steps.length} · ${
+        event.step.name?.trim() || event.step.action
+      }`;
       if (highlightFadeTimer) {
         clearTimeout(highlightFadeTimer);
         highlightFadeTimer = undefined;
@@ -280,7 +408,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       highlightTarget = findTarget(event.step, doc);
       running = true;
       host.hidden = false;
-      applyHostChrome(host, true);
+      applyHostChrome(host, true, dragOrigin);
       if (currentPace === 'demo') {
         setNarration(demoNarration(event.step));
       } else {
@@ -367,19 +495,94 @@ export function createHud(options: CreateHudOptions): FannyHud {
   bindPress(ui.step, () => hud.step());
   bindPress(ui.stop, () => hud.stop());
   bindPress(ui.close, () => hud.dismiss());
-  bindPress(ui.details, () => {
-    expanded = !expanded;
+  bindPress(ui.tools, () => {
+    toolsOpen = !toolsOpen;
+    if (toolsOpen) {
+      expanded = false;
+      collapsedByPause = false;
+    }
     render();
   });
+  bindPress(ui.chevron, () => {
+    expanded = !expanded;
+    if (expanded) {
+      toolsOpen = false;
+      collapsedByPause = false;
+    }
+    render();
+  });
+  bindPress(ui.statusHit, () => {
+    expanded = !expanded;
+    if (expanded) {
+      toolsOpen = false;
+      collapsedByPause = false;
+    }
+    render();
+  });
+  if (ui.details) {
+    bindPress(ui.details, () => {
+      expanded = !expanded;
+      render();
+    });
+  }
   if (ui.pace) {
     for (const button of ui.pace.querySelectorAll('button')) {
       bindPress(button as HTMLElement, () => {
         const value = button.getAttribute('data-pace');
         if (value === 'follow' || value === 'fast' || value === 'demo') {
+          toolsOpen = false;
           hud.setPace(value);
         }
       });
     }
+  }
+  // Drag the HUD by the grip (Flutter drag rail).
+  {
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let originLeft = 0;
+    let originTop = 0;
+    const onMove = (event: PointerEvent) => {
+      if (!dragging) return;
+      const view = doc.defaultView;
+      if (!view) return;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+      const width = host.getBoundingClientRect().width;
+      const height = host.getBoundingClientRect().height;
+      const maxLeft = view.innerWidth - width - HudMetrics.edgeInset;
+      const maxTop =
+        view.innerHeight -
+        Math.min(height, HudMetrics.barHeight) -
+        HudMetrics.edgeInset;
+      const left = Math.min(
+        Math.max(HudMetrics.edgeInset, originLeft + dx),
+        Math.max(HudMetrics.edgeInset, maxLeft),
+      );
+      const top = Math.min(
+        Math.max(HudMetrics.edgeInset, originTop + dy),
+        Math.max(HudMetrics.edgeInset, maxTop),
+      );
+      dragOrigin = { left, top };
+      applyHostChrome(host, !host.hidden, dragOrigin);
+    };
+    const onUp = () => {
+      dragging = false;
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerup', onUp);
+    };
+    ui.grip.addEventListener('pointerdown', (event) => {
+      if (event.button != null && event.button !== 0) return;
+      dragging = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      const rect = host.getBoundingClientRect();
+      originLeft = rect.left;
+      originTop = rect.top;
+      doc.addEventListener('pointermove', onMove);
+      doc.addEventListener('pointerup', onUp);
+    });
   }
   if (ui.record) {
     bindPress(ui.record, () => {
@@ -387,7 +590,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       if (recorder.recording) recorder.stop();
       else recorder.start();
       host.hidden = false;
-      applyHostChrome(host, true);
+      applyHostChrome(host, true, dragOrigin);
       render();
     });
   }
@@ -426,7 +629,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
   doc.addEventListener('input', refreshRecorder, true);
 
   const onViewport = () => {
-    applyHostChrome(host, !host.hidden);
+    applyHostChrome(host, !host.hidden, dragOrigin);
     placeHighlight();
     syncPageInset();
   };
@@ -462,14 +665,21 @@ export function createHud(options: CreateHudOptions): FannyHud {
       controller = new AbortController();
       results = [];
       flowSummaries = [];
+      currentFlow = undefined;
+      currentStepLabel = '';
+      flowsStarted = 0;
       expanded = !isNarrow(doc);
       running = true;
       host.hidden = false;
-      applyHostChrome(host, true);
+      applyHostChrome(host, true, dragOrigin);
       ui.status.dataset.final = '';
       ui.status.dataset.live = paused ? 'paused' : 'running';
       ui.flow.dataset.name = '';
       ui.action.dataset.value = '';
+      currentStepIndex = 0;
+      currentStepTotal = 0;
+      liveCaptionText = '';
+      toolsOpen = false;
       setNarration(null);
       render();
       try {
@@ -477,6 +687,8 @@ export function createHud(options: CreateHudOptions): FannyHud {
         do {
           results = [];
           flowSummaries = [];
+          currentFlow = undefined;
+          flowsStarted = 0;
           value = await work(controller.signal);
           if (controller.signal.aborted) break;
         } while (demoLoop && currentPace === 'demo');
@@ -490,17 +702,28 @@ export function createHud(options: CreateHudOptions): FannyHud {
         blurActive();
         // On narrow screens start collapsed so the finished bar stays short.
         if (isNarrow(doc)) expanded = false;
+        toolsOpen = false;
         render();
       }
     },
     pause() {
       paused = true;
       stepOnce = false;
+      if (!collapsedByPause) {
+        expandedBeforePause = expanded;
+        expanded = false;
+        collapsedByPause = true;
+        toolsOpen = false;
+      }
       render();
     },
     resume() {
       paused = false;
       stepOnce = false;
+      if (collapsedByPause) {
+        expanded = expandedBeforePause;
+        collapsedByPause = false;
+      }
       release();
       render();
     },
@@ -519,6 +742,20 @@ export function createHud(options: CreateHudOptions): FannyHud {
     stop() {
       paused = false;
       stepOnce = false;
+      // Stop unhides Close in the same slot; swallow only the next click
+      // that lands on Close (ghost click from this tap).
+      const swallow = (event: Event) => {
+        const path =
+          typeof event.composedPath === 'function' ? event.composedPath() : [];
+        if (!path.includes(ui.close)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        doc.removeEventListener('click', swallow, true);
+      };
+      doc.addEventListener('click', swallow, true);
+      doc.defaultView?.setTimeout(() => {
+        doc.removeEventListener('click', swallow, true);
+      }, 400);
       controller?.abort();
       release();
       render();
@@ -526,7 +763,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
     dismiss() {
       if (running) return;
       host.hidden = true;
-      applyHostChrome(host, false);
+      applyHostChrome(host, false, dragOrigin);
       clearPageInset();
       blurActive();
     },
@@ -602,10 +839,14 @@ function applyNarrationChrome(el: HTMLElement): void {
     'min(420px, calc(100vw - 32px))',
     'important',
   );
-  el.style.setProperty('padding', '10px 16px', 'important');
-  el.style.setProperty('border-radius', '8px', 'important');
-  el.style.setProperty('background', 'rgba(27, 31, 36, 0.88)', 'important');
-  el.style.setProperty('color', '#f4f1ea', 'important');
+  el.style.setProperty('padding', '12px 18px', 'important');
+  el.style.setProperty(
+    'border-radius',
+    `${HudMetrics.radiusCompact}px`,
+    'important',
+  );
+  el.style.setProperty('background', 'rgba(26, 26, 26, 0.78)', 'important');
+  el.style.setProperty('color', '#FFFFFF', 'important');
   el.style.setProperty(
     'font',
     '650 14px/1.35 ui-sans-serif, system-ui, sans-serif',
@@ -719,13 +960,103 @@ function findTarget(step: FannyStep, doc: Document): Element | undefined {
   }
 }
 
-function resultRow(doc: Document, step: StepRunResult): HTMLElement {
+function stepListRows(
+  doc: Document,
+  flow: FannyFlow | undefined,
+  results: StepRunResult[],
+  currentIndex: number,
+  running: boolean,
+): HTMLElement[] {
+  if (!flow) {
+    return results.map((step, index) =>
+      resultRow(doc, step, index, results.length, running),
+    );
+  }
+  return flow.steps.map((step, index) => {
+    const done = results[index];
+    if (done) {
+      return resultRow(doc, done, index, results.length, false);
+    }
+    if (running && index === currentIndex) {
+      return pendingRow(doc, step, index, 'running');
+    }
+    return pendingRow(doc, step, index, 'pending');
+  });
+}
+
+function pendingRow(
+  doc: Document,
+  step: FannyStep,
+  index: number,
+  kind: 'pending' | 'running',
+): HTMLElement {
+  const row = doc.createElement('li');
+  row.dataset.hudResult = step.id;
+  row.dataset.hudOutcome = kind;
+  if (kind === 'running') row.dataset.hudCurrent = '1';
+  const left = doc.createElement('span');
+  left.className = 'step-main';
+  const mark = doc.createElement('span');
+  mark.className = 'step-mark';
+  mark.textContent = kind === 'running' ? '◉' : '○';
+  left.append(
+    doc.createTextNode(`${index + 1} `),
+    mark,
+    doc.createTextNode(` ${step.name || step.action}`),
+  );
+  const right = doc.createElement('span');
+  right.className = 'step-meta';
+  row.append(left, right);
+  row.title = `${kind} · ${step.action}`;
+  return row;
+}
+
+function resultRow(
+  doc: Document,
+  step: StepRunResult,
+  index: number,
+  _total: number,
+  running: boolean,
+): HTMLElement {
   const row = doc.createElement('li');
   row.dataset.hudResult = step.stepId;
+  row.dataset.hudOutcome = step.outcome;
+  const mark =
+    step.outcome === 'success' || step.outcome === 'flaky'
+      ? '✓'
+      : step.outcome === 'failed' || step.outcome === 'blocked'
+        ? '✕'
+        : '○';
   const detail = displayDetail(step);
-  row.textContent = detail
+  const label = detail
     ? `${step.outcome} · ${step.action} · ${detail}`
     : `${step.outcome} · ${step.action}`;
+  const duration =
+    typeof step.durationMs === 'number'
+      ? step.durationMs < 1000
+        ? `${Math.round(step.durationMs)} ms`
+        : `${(step.durationMs / 1000).toFixed(1)} s`
+      : '';
+  const left = doc.createElement('span');
+  left.className = 'step-main';
+  const markEl = doc.createElement('span');
+  markEl.className = 'step-mark';
+  markEl.textContent = mark;
+  const name =
+    detail && detail !== step.stepName
+      ? `${step.stepName || step.action} · ${detail}`
+      : step.stepName || step.action;
+  left.append(
+    doc.createTextNode(`${index + 1} `),
+    markEl,
+    doc.createTextNode(` ${name}`),
+  );
+  const right = doc.createElement('span');
+  right.className = 'step-meta';
+  right.textContent = duration;
+  row.append(left, right);
+  row.title = label;
+  if (running) row.dataset.hudCurrent = '1';
   return row;
 }
 
@@ -737,7 +1068,11 @@ function displayDetail(step: StepRunResult): string {
   return step.stepName;
 }
 
-function applyHostChrome(host: HTMLElement, visible: boolean): void {
+function applyHostChrome(
+  host: HTMLElement,
+  visible: boolean,
+  origin: { left: number; top: number } | undefined,
+): void {
   const view = host.ownerDocument.defaultView;
   const narrow =
     typeof view?.matchMedia === 'function'
@@ -748,6 +1083,20 @@ function applyHostChrome(host: HTMLElement, visible: boolean): void {
   host.style.setProperty('z-index', '2147483646', 'important');
   host.style.setProperty('display', visible ? 'block' : 'none', 'important');
   host.style.setProperty('pointer-events', 'auto', 'important');
+  if (origin) {
+    host.style.setProperty('top', `${origin.top}px`, 'important');
+    host.style.setProperty('left', `${origin.left}px`, 'important');
+    host.style.setProperty('right', 'auto', 'important');
+    host.style.setProperty('bottom', 'auto', 'important');
+    host.style.setProperty(
+      'width',
+      narrow
+        ? `min(${HudMetrics.cardWidthCompact}px, calc(100vw - ${HudMetrics.edgeInset * 2}px))`
+        : `${HudMetrics.cardWidthWide}px`,
+      'important',
+    );
+    return;
+  }
   if (narrow) {
     host.style.setProperty(
       'top',
@@ -775,74 +1124,253 @@ function styleSheet(doc: Document): HTMLStyleElement {
   const style = doc.createElement('style');
   style.textContent = `
     :host { all: initial; }
-    .panel {
+    .shell {
       box-sizing: border-box;
-      width: 280px;
+      width: ${HudMetrics.cardWidthWide}px;
       max-width: 100%;
-      padding: 12px;
-      border: 1px solid #2c333a;
-      border-radius: 10px;
-      background: #1b1f24;
-      color: #f4f1ea;
-      font: 12px/1.4 ui-sans-serif, system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font: 12px/1.3 ui-sans-serif, system-ui, sans-serif;
+      color: ${HudColors.overlayForeground};
     }
     @media (max-width: 480px) {
-      .panel {
-        width: 100%;
-        max-height: min(42vh, 280px);
-        overflow: auto;
-        -webkit-overflow-scrolling: touch;
-      }
+      .shell { width: 100%; }
     }
-    .flow { font-weight: 650; margin: 0 0 4px; }
-    .meta { margin: 0; color: #c5ced6; }
-    ol {
-      margin: 8px 0;
-      padding: 0;
-      list-style: none;
-      max-height: 120px;
+    .steps-panel, .tools-panel {
+      box-sizing: border-box;
+      border-radius: ${HudMetrics.radius}px;
+      border: 1px solid ${HudColors.line};
+      box-shadow: 0 2px 8px rgba(26, 26, 26, 0.16);
+      overflow: hidden;
+    }
+    .steps-panel {
+      background: ${HudColors.stepsSurface};
+      color: ${HudColors.stepsInk};
+      max-height: min(42vh, 280px);
       overflow: auto;
+      -webkit-overflow-scrolling: touch;
     }
-    @media (max-width: 480px) {
-      ol { max-height: 96px; }
+    .tools-panel {
+      background: ${OVERLAY_BG};
+      padding: 8px 8px 10px;
     }
-    li { padding: 2px 0; color: #e6edf2; }
-    .controls { display: flex; flex-wrap: wrap; gap: 6px; }
-    button {
+    .bar {
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      border-radius: ${HudMetrics.radius}px;
+      border: 1px solid ${HudColors.line};
+      background: ${OVERLAY_BG};
+      box-shadow: 0 2px 8px rgba(26, 26, 26, 0.16);
+      overflow: hidden;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      min-height: ${HudMetrics.barHeight}px;
+      height: ${HudMetrics.barHeight}px;
+    }
+    .grip {
+      width: ${HudMetrics.railWidth}px;
+      align-self: stretch;
+      display: grid;
+      place-content: center;
+      gap: 3px;
+      cursor: grab;
+      border-right: 1px solid rgba(255,255,255,0.28);
+      touch-action: none;
+    }
+    .grip span {
+      width: 3px; height: 3px; border-radius: 50%;
+      background: rgba(255,255,255,0.75);
+      box-shadow: 5px 0 0 rgba(255,255,255,0.75);
+    }
+    .status-hit {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 6px 0 6px;
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      color: inherit;
       font: inherit;
-      color: #1b1f24;
-      background: #f4f1ea;
-      border: 1px solid #f4f1ea;
-      border-radius: 6px;
-      padding: 8px 12px;
-      min-height: 44px;
-      min-width: 44px;
+      text-align: left;
+    }
+    .status-icon { font-size: 10px; opacity: 0.95; }
+    .badge {
+      font: 600 10px/1.2 ui-sans-serif, system-ui, sans-serif;
+      padding: 2px 6px;
+      border-radius: ${HudMetrics.radius}px;
+      background: rgba(255,255,255,0.16);
+      white-space: nowrap;
+    }
+    .live {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .flow {
+      margin: 0;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta, .detail, [data-hud-action], [data-hud-status] {
+      margin: 0;
+      color: rgba(255,255,255,0.78);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); border: 0;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      padding-right: 4px;
+    }
+    .icon-btn {
+      box-sizing: border-box;
+      width: ${HudMetrics.hitSize}px;
+      height: ${HudMetrics.hitSize}px;
+      min-width: ${HudMetrics.hitSize}px;
+      min-height: ${HudMetrics.hitSize}px;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      border-radius: ${HudMetrics.radiusCompact}px;
+      background: transparent;
+      color: ${HudColors.overlayForeground};
+      font: 600 14px/1 ui-sans-serif, system-ui, sans-serif;
       cursor: pointer;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
-    button:focus-visible {
-      outline: 2px solid #7eb6ff;
+    .icon-btn.active {
+      background: rgba(37, 99, 235, 0.22);
+      color: ${HudColors.highlight};
+    }
+    .icon-btn:focus-visible {
+      outline: 2px solid ${HudColors.highlight};
       outline-offset: 2px;
     }
-    button:disabled { opacity: 0.45; cursor: default; }
+    .icon-btn:disabled { opacity: 0.45; cursor: default; }
+    .icon-btn.text-btn {
+      width: auto;
+      min-width: ${HudMetrics.hitSize}px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+    .live-caption {
+      padding: 6px 12px 7px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      font-weight: 600;
+      color: rgba(255,255,255,0.88);
+    }
+    .progress-track {
+      height: ${HudMetrics.progressHeight}px;
+      background: rgba(255,255,255,0.2);
+    }
+    .progress {
+      height: 100%;
+      width: 0%;
+      background: ${HudColors.highlight};
+    }
+    ol {
+      margin: 0;
+      padding: 8px 10px;
+      list-style: none;
+    }
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      color: ${HudColors.stepsInk};
+      font: 12px/1.3 ui-sans-serif, system-ui, sans-serif;
+    }
+    li[data-hud-current="1"] { font-weight: 600; }
+    li[data-hud-outcome="success"] .step-mark,
+    li[data-hud-outcome="flaky"] .step-mark {
+      color: ${HudColors.green};
+    }
+    li[data-hud-outcome="failed"], li[data-hud-outcome="blocked"] {
+      color: ${HudColors.warm};
+    }
+    li[data-hud-outcome="pending"] {
+      color: ${HudColors.stepsMuted};
+    }
+    .step-mark { display: inline-block; min-width: 1.1em; }
+    .step-meta { color: ${HudColors.stepsMuted}; white-space: nowrap; }
+    .tools-label {
+      margin: 0 0 6px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.9);
+    }
+    .pace {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .pace button {
+      font: 600 12px/1.2 ui-sans-serif, system-ui, sans-serif;
+      color: ${HudColors.overlayForeground};
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: ${HudMetrics.radiusCompact}px;
+      padding: 8px 10px;
+      min-height: 36px;
+      cursor: pointer;
+    }
+    .pace button.selected,
+    .pace button[aria-pressed="true"] {
+      background: ${HudColors.highlight};
+      border-color: ${HudColors.highlight};
+      color: ${HudColors.overlayForeground};
+    }
+    .recorder {
+      margin-top: 0;
+      background: ${OVERLAY_BG};
+      border-radius: ${HudMetrics.radius}px;
+      border: 1px solid ${HudColors.line};
+      padding: 8px;
+    }
+    .recorder .controls { display: flex; flex-wrap: wrap; gap: 6px; }
+    .recorder button {
+      font: inherit;
+      color: ${HudColors.overlaySurface};
+      background: ${HudColors.overlayForeground};
+      border: 0;
+      border-radius: ${HudMetrics.radiusCompact}px;
+      padding: 8px 12px;
+      min-height: 44px;
+      cursor: pointer;
+    }
     textarea {
       box-sizing: border-box;
       width: 100%;
       margin-top: 8px;
       font: 11px/1.35 ui-monospace, monospace;
-      color: #1b1f24;
-      background: #f4f1ea;
+      color: ${HudColors.stepsInk};
+      background: ${HudColors.stepsSurface};
       border: 0;
-      border-radius: 6px;
+      border-radius: ${HudMetrics.radiusCompact}px;
       padding: 6px;
       resize: vertical;
     }
-    .recorder { margin-top: 8px; }
     .highlight {
       position: fixed;
       pointer-events: none;
-      border: 2px solid #f0b429;
+      border: 2px solid ${HudColors.highlight};
       border-radius: 4px;
       box-sizing: border-box;
       opacity: 1;
@@ -850,26 +1378,7 @@ function styleSheet(doc: Document): HTMLStyleElement {
     }
     .highlight.fade { opacity: 0; }
     .highlight.tap-cue {
-      box-shadow: 0 0 0 6px rgba(240, 180, 41, 0.35);
-    }
-    .pace {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin: 0 0 8px;
-    }
-    .pace button {
-      min-height: 36px;
-      padding: 6px 10px;
-      background: transparent;
-      color: #f4f1ea;
-      border-color: #5a6570;
-    }
-    .pace button.selected,
-    .pace button[aria-pressed="true"] {
-      background: #f4f1ea;
-      color: #1b1f24;
-      border-color: #f4f1ea;
+      box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.35);
     }
   `;
   return style;
@@ -883,23 +1392,49 @@ function panel(
   const wrap = doc.createElement('div');
   wrap.innerHTML = `
     <div class="highlight" data-hud-highlight hidden></div>
-    <section class="panel" role="region" aria-label="Fanny run">
-      <p class="flow" data-hud-flow></p>
-      <p class="meta"><span data-hud-action></span> · <span data-hud-status></span></p>
-      <div class="pace" data-hud-pace role="group" aria-label="Pace"${paceControl ? '' : ' hidden'}>
-        <button type="button" data-pace="follow">Follow</button>
-        <button type="button" data-pace="fast">Fast</button>
-        <button type="button" data-pace="demo">Demo</button>
+    <div class="shell" role="region" aria-label="Fanny run">
+      <div class="steps-panel" data-hud-steps-panel>
+        <ol data-hud-results></ol>
       </div>
-      <ol data-hud-results></ol>
-      <div class="controls">
-        <button type="button" data-hud-pause>Pause</button>
-        <button type="button" data-hud-step>Step</button>
-        <button type="button" data-hud-stop>Stop</button>
-        <button type="button" data-hud-details hidden>Details</button>
-        <button type="button" data-hud-close hidden>Close</button>
+      <div class="tools-panel" data-hud-tools-panel hidden>
+        <p class="tools-label">Pace</p>
+        <div class="pace" data-hud-pace role="group" aria-label="Pace"${paceControl ? '' : ' hidden'}>
+          <button type="button" data-pace="follow">Follow</button>
+          <button type="button" data-pace="fast">Fast</button>
+          <button type="button" data-pace="demo">Demo</button>
+        </div>
       </div>
-    <div class="recorder" data-hud-recorder hidden>
+      <div class="bar">
+        <div class="bar-row">
+          <div class="grip" data-hud-grip title="Drag" aria-label="Drag">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <button type="button" class="status-hit" data-hud-status-hit aria-label="Toggle list">
+            <span class="status-icon" data-hud-status-icon>●</span>
+            <span class="badge" data-hud-badge hidden></span>
+            <span class="live">
+              <span class="flow" data-hud-flow></span>
+              <span class="detail" data-hud-detail></span>
+              <span class="sr-only" data-hud-action></span>
+              <span class="sr-only" data-hud-status></span>
+            </span>
+          </button>
+          <div class="actions">
+            <button type="button" class="icon-btn" data-hud-chevron aria-label="Expand list">▾</button>
+            <button type="button" class="icon-btn" data-hud-tools aria-label="Tools" title="Tools">☰</button>
+            <button type="button" class="icon-btn" data-hud-pause aria-label="Pause" title="Pause">⏸</button>
+            <button type="button" class="icon-btn" data-hud-step aria-label="Step" title="Step">Step</button>
+            <button type="button" class="icon-btn" data-hud-stop aria-label="Stop" title="Stop">⏹</button>
+            <button type="button" class="icon-btn text-btn" data-hud-details hidden>Details</button>
+            <button type="button" class="icon-btn" data-hud-close hidden aria-label="Close" title="Close">✕</button>
+          </div>
+        </div>
+        <div class="live-caption" data-hud-live-caption hidden></div>
+        <div class="progress-track" data-hud-progress-track hidden>
+          <div class="progress" data-hud-progress></div>
+        </div>
+      </div>
+      <div class="recorder" data-hud-recorder hidden>
         <div class="controls">
           <button type="button" data-hud-record>Record</button>
           <button type="button" data-hud-copy>Copy</button>
@@ -909,7 +1444,7 @@ function panel(
         <p class="meta" data-hud-suggestions hidden></p>
         <textarea data-hud-json readonly rows="8" aria-label="Recorded flow JSON"></textarea>
       </div>
-    </section>
+    </div>
   `;
   const block = wrap.querySelector('[data-hud-recorder]') as HTMLElement | null;
   if (block) block.hidden = !recorder;
@@ -921,15 +1456,33 @@ function bindUi(shadow: ShadowRoot) {
     flow: shadow.querySelector('[data-hud-flow]') as HTMLElement,
     action: shadow.querySelector('[data-hud-action]') as HTMLElement,
     status: shadow.querySelector('[data-hud-status]') as HTMLElement,
+    detail: shadow.querySelector('[data-hud-detail]') as HTMLElement,
+    badge: shadow.querySelector('[data-hud-badge]') as HTMLElement,
+    statusIcon: shadow.querySelector('[data-hud-status-icon]') as HTMLElement,
+    statusHit: shadow.querySelector(
+      '[data-hud-status-hit]',
+    ) as HTMLButtonElement,
     results: shadow.querySelector('[data-hud-results]') as HTMLOListElement,
+    stepsPanel: shadow.querySelector('[data-hud-steps-panel]') as HTMLElement,
+    toolsPanel: shadow.querySelector('[data-hud-tools-panel]') as HTMLElement,
+    liveCaption: shadow.querySelector('[data-hud-live-caption]') as HTMLElement,
+    progress: shadow.querySelector('[data-hud-progress]') as HTMLElement,
+    progressTrack: shadow.querySelector(
+      '[data-hud-progress-track]',
+    ) as HTMLElement,
+    grip: shadow.querySelector('[data-hud-grip]') as HTMLElement,
+    chevron: shadow.querySelector('[data-hud-chevron]') as HTMLButtonElement,
+    tools: shadow.querySelector('[data-hud-tools]') as HTMLButtonElement,
     pace: shadow.querySelector('[data-hud-pace]') as HTMLElement | null,
     pause: shadow.querySelector('[data-hud-pause]') as HTMLButtonElement,
     step: shadow.querySelector('[data-hud-step]') as HTMLButtonElement,
     stop: shadow.querySelector('[data-hud-stop]') as HTMLButtonElement,
-    details: shadow.querySelector('[data-hud-details]') as HTMLButtonElement,
+    details: shadow.querySelector(
+      '[data-hud-details]',
+    ) as HTMLButtonElement | null,
     close: shadow.querySelector('[data-hud-close]') as HTMLButtonElement,
     highlight: shadow.querySelector('[data-hud-highlight]') as HTMLElement,
-    recorder: shadow.querySelector('[data-hud-recorder]') as HTMLElement | null,
+    recorder: shadow.querySelector('[data-hud-recorder]') as HTMLElement,
     record: shadow.querySelector(
       '[data-hud-record]',
     ) as HTMLButtonElement | null,
