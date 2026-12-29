@@ -74,6 +74,9 @@ jobs:
       - name: End-to-end sample flows
         run: npm run test:e2e
 
+      - name: Demo fullscreen (iPhone + desktop)
+        run: npm run test:e2e:demo
+
       - name: HUD Flutter parity screenshots
         # Bounded: skip Flutter side with a warning if fannyflows.dev is down;
         # do not hang the Browser flows job on an external demo.

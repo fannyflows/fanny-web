@@ -70,6 +70,7 @@
     "build:demo": "vite build --config examples/vanilla/vite.config.ts --mode demo",
     "example:typecheck": "tsc -p examples/vanilla/tsconfig.json --noEmit",
     "test:e2e": "playwright test",
+    "test:e2e:demo": "npm run build:demo && FANNY_DEMO_PREVIEW=1 playwright test",
     "hud:parity-shots": "node scripts/hud-parity-shots.mjs",
     "mcp": "node mcp/dist/cli.js"
   },

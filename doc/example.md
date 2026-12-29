@@ -52,10 +52,11 @@ npm run build:demo
 
 That command writes a self-contained folder at `examples/vanilla/dist-demo`.
 Asset URLs are relative, so the folder can be served under `/demo/web/`.
-The demo build turns Fanny and the HUD on. The built `index.html` includes
-the page title, description, canonical URL, Open Graph and Twitter tags,
-and the intro text so the page is readable without running JavaScript.
-`?fanny=0` still turns Fanny off.
+The demo build turns Fanny and the HUD on. Field desk fills the viewport
+from the top (no page intro). The built `index.html` keeps the page title,
+description, canonical URL, Open Graph and Twitter tags in `<head>`, plus a
+`<noscript>` description for non-JS readers. `?fanny=0` still turns Fanny
+off.
 
 CI builds that folder and uploads it as the `fanny-web-demo` artifact. The
 hosted copy is meant to live at
@@ -72,6 +73,8 @@ npm run test:e2e
 The check starts the example and runs projects for Chromium and WebKit with
 the iPhone device descriptor. It asserts the Field desk login, dark mode,
 smoke flow, password masking, and Pause / Step / Stop on the phone viewport.
+`npm run test:e2e:demo` builds the static demo and checks that Field desk
+starts at the top of the viewport on Chromium and WebKit iPhone.
 
 ## Safety
 
