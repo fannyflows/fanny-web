@@ -11,6 +11,7 @@ import type { FannyStep } from '../types.js';
 import { createHudRecorder, type HudRecorder } from './recorder.js';
 
 const HOST_ATTR = 'data-fanny-hud';
+const NARROW_QUERY = '(max-width: 480px)';
 
 export type CreateHudOptions = {
   /** Feature flag. When false, the HUD is not mounted. */
@@ -28,6 +29,8 @@ export type FannyHud = {
   resume(): void;
   step(): void;
   stop(): void;
+  /** Hide the HUD after a run. Available when the runner is idle. */
+  dismiss(): void;
   destroy(): void;
   /** Present when `recorder` is true. */
   recorder?: HudRecorder;
@@ -79,6 +82,8 @@ export function createHud(options: CreateHudOptions): FannyHud {
     ui.pause.textContent = paused ? 'Resume' : 'Pause';
     ui.step.disabled = !running;
     ui.stop.disabled = !running;
+    ui.close.hidden = running;
+    ui.close.disabled = running;
     if (recorder && ui.record && ui.json && ui.suggestions && ui.accept) {
       ui.record.textContent = recorder.recording ? 'Stop recording' : 'Record';
       ui.json.value = recorder.catalogJson();
@@ -104,6 +109,13 @@ export function createHud(options: CreateHudOptions): FannyHud {
     current?.resolve();
   };
 
+  const blurActive = (): void => {
+    const active = doc.activeElement;
+    if (active instanceof HTMLElement && active !== doc.body) {
+      active.blur();
+    }
+  };
+
   const waitIfPaused = async (signal: AbortSignal): Promise<void> => {
     if (!paused || signal.aborted) return;
     await new Promise<void>((resolve) => {
@@ -124,9 +136,13 @@ export function createHud(options: CreateHudOptions): FannyHud {
 
   const hooks: RunnerHooks = {
     async onStepStart(event: StepStartEvent) {
+      if (event.index === 0 && event.attempt === 0) {
+        results = [];
+      }
       ui.flow.dataset.name = event.flow.name;
       ui.action.dataset.value = event.step.action;
       ui.status.dataset.live = 'running';
+      ui.status.dataset.final = '';
       highlightTarget = findTarget(event.step, doc);
       running = true;
       host.hidden = false;
@@ -142,62 +158,82 @@ export function createHud(options: CreateHudOptions): FannyHud {
       render();
     },
     async onFlowEnd(event: FlowEndEvent) {
-      running = false;
+      // Keep `running` true for the whole `run()` session so Stop still
+      // applies when the caller runs several flows in one `run()` callback.
       paused = false;
       stepOnce = false;
       highlightTarget = undefined;
       ui.status.dataset.final = event.result.status;
       results = event.result.steps;
+      blurActive();
       render();
       release();
     },
   };
 
-  ui.pause.addEventListener('click', () => {
+  const onPause = () => {
     if (paused) hud.resume();
     else hud.pause();
-  });
-  ui.step.addEventListener('click', () => hud.step());
-  ui.stop.addEventListener('click', () => hud.stop());
-  ui.record?.addEventListener('click', () => {
-    if (!recorder) return;
-    if (recorder.recording) recorder.stop();
-    else recorder.start();
-    host.hidden = false;
-    applyHostChrome(host, true);
-    render();
-  });
-  ui.copy?.addEventListener('click', () => {
-    if (!recorder) return;
-    void doc.defaultView?.navigator.clipboard?.writeText(
-      recorder.catalogJson(),
-    );
-  });
-  ui.download?.addEventListener('click', () => {
-    if (!recorder) return;
-    const blob = new Blob([recorder.catalogJson()], {
-      type: 'application/json',
+  };
+  bindPress(ui.pause, onPause);
+  bindPress(ui.step, () => hud.step());
+  bindPress(ui.stop, () => hud.stop());
+  bindPress(ui.close, () => hud.dismiss());
+  if (ui.record) {
+    bindPress(ui.record, () => {
+      if (!recorder) return;
+      if (recorder.recording) recorder.stop();
+      else recorder.start();
+      host.hidden = false;
+      applyHostChrome(host, true);
+      render();
     });
-    const url = URL.createObjectURL(blob);
-    const link = doc.createElement('a');
-    link.href = url;
-    link.download = 'recorded-flow.json';
-    link.click();
-    URL.revokeObjectURL(url);
-  });
-  ui.accept?.addEventListener('click', () => {
-    recorder?.acceptSuggestions();
-    render();
-  });
+  }
+  if (ui.copy) {
+    bindPress(ui.copy, () => {
+      if (!recorder) return;
+      void doc.defaultView?.navigator.clipboard?.writeText(
+        recorder.catalogJson(),
+      );
+    });
+  }
+  if (ui.download) {
+    bindPress(ui.download, () => {
+      if (!recorder) return;
+      const blob = new Blob([recorder.catalogJson()], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = doc.createElement('a');
+      link.href = url;
+      link.download = 'recorded-flow.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+  if (ui.accept) {
+    bindPress(ui.accept, () => {
+      recorder?.acceptSuggestions();
+      render();
+    });
+  }
   const refreshRecorder = () => {
     if (recorder?.recording) render();
   };
   doc.addEventListener('click', refreshRecorder, true);
   doc.addEventListener('input', refreshRecorder, true);
 
-  const onViewport = () => placeHighlight();
+  const onViewport = () => {
+    applyHostChrome(host, !host.hidden);
+    placeHighlight();
+  };
   doc.defaultView?.addEventListener('scroll', onViewport, true);
   doc.defaultView?.addEventListener('resize', onViewport);
+  const narrowMq =
+    typeof doc.defaultView?.matchMedia === 'function'
+      ? doc.defaultView.matchMedia(NARROW_QUERY)
+      : undefined;
+  narrowMq?.addEventListener?.('change', onViewport);
 
   const hud: FannyHud = {
     enabled: true,
@@ -217,6 +253,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
         running = false;
         highlightTarget = undefined;
         controller = undefined;
+        blurActive();
         render();
       }
     },
@@ -244,8 +281,17 @@ export function createHud(options: CreateHudOptions): FannyHud {
       render();
     },
     stop() {
+      paused = false;
+      stepOnce = false;
       controller?.abort();
       release();
+      render();
+    },
+    dismiss() {
+      if (running) return;
+      host.hidden = true;
+      applyHostChrome(host, false);
+      blurActive();
     },
     recorder,
     destroy() {
@@ -255,6 +301,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       doc.removeEventListener('input', refreshRecorder, true);
       doc.defaultView?.removeEventListener('scroll', onViewport, true);
       doc.defaultView?.removeEventListener('resize', onViewport);
+      narrowMq?.removeEventListener?.('change', onViewport);
       host.remove();
     },
   };
@@ -288,8 +335,37 @@ function disabledHud(): FannyHud {
     resume() {},
     step() {},
     stop() {},
+    dismiss() {},
     destroy() {},
   };
+}
+
+/** Prefer pointerup for touch, and ignore the synthetic click that follows. */
+function bindPress(el: HTMLElement, handler: () => void): void {
+  let armed = false;
+  el.addEventListener(
+    'pointerup',
+    (event) => {
+      if (event.button != null && event.button !== 0) return;
+      if ((el as HTMLButtonElement).disabled) return;
+      armed = true;
+      handler();
+      // Swallow the following click so Pause/Resume does not toggle twice.
+      el.ownerDocument.defaultView?.setTimeout(() => {
+        armed = false;
+      }, 400);
+    },
+    { passive: true },
+  );
+  el.addEventListener('click', (event) => {
+    if (armed) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if ((el as HTMLButtonElement).disabled) return;
+    handler();
+  });
 }
 
 function findTarget(step: FannyStep, doc: Document): Element | undefined {
@@ -335,12 +411,37 @@ function displayDetail(step: StepRunResult): string {
 }
 
 function applyHostChrome(host: HTMLElement, visible: boolean): void {
+  const view = host.ownerDocument.defaultView;
+  const narrow =
+    typeof view?.matchMedia === 'function'
+      ? view.matchMedia(NARROW_QUERY).matches === true
+      : false;
   host.style.setProperty('all', 'initial', 'important');
   host.style.setProperty('position', 'fixed', 'important');
-  host.style.setProperty('right', '16px', 'important');
-  host.style.setProperty('bottom', '16px', 'important');
   host.style.setProperty('z-index', '2147483646', 'important');
   host.style.setProperty('display', visible ? 'block' : 'none', 'important');
+  host.style.setProperty('pointer-events', 'auto', 'important');
+  if (narrow) {
+    host.style.setProperty(
+      'top',
+      'max(8px, env(safe-area-inset-top, 0px))',
+      'important',
+    );
+    host.style.setProperty('left', '8px', 'important');
+    host.style.setProperty('right', '8px', 'important');
+    host.style.setProperty('bottom', 'auto', 'important');
+    host.style.setProperty('width', 'auto', 'important');
+  } else {
+    host.style.setProperty('top', 'auto', 'important');
+    host.style.setProperty('left', 'auto', 'important');
+    host.style.setProperty('right', '16px', 'important');
+    host.style.setProperty(
+      'bottom',
+      'max(16px, env(safe-area-inset-bottom, 0px))',
+      'important',
+    );
+    host.style.setProperty('width', 'auto', 'important');
+  }
 }
 
 function styleSheet(doc: Document): HTMLStyleElement {
@@ -350,12 +451,21 @@ function styleSheet(doc: Document): HTMLStyleElement {
     .panel {
       box-sizing: border-box;
       width: 280px;
+      max-width: 100%;
       padding: 12px;
       border: 1px solid #2c333a;
       border-radius: 10px;
       background: #1b1f24;
       color: #f4f1ea;
       font: 12px/1.4 ui-sans-serif, system-ui, sans-serif;
+    }
+    @media (max-width: 480px) {
+      .panel {
+        width: 100%;
+        max-height: min(42vh, 280px);
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+      }
     }
     .flow { font-weight: 650; margin: 0 0 4px; }
     .meta { margin: 0; color: #c5ced6; }
@@ -366,16 +476,23 @@ function styleSheet(doc: Document): HTMLStyleElement {
       max-height: 120px;
       overflow: auto;
     }
+    @media (max-width: 480px) {
+      ol { max-height: 72px; }
+    }
     li { padding: 2px 0; color: #e6edf2; }
-    .controls { display: flex; gap: 6px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; }
     button {
       font: inherit;
       color: #1b1f24;
       background: #f4f1ea;
       border: 1px solid #f4f1ea;
       border-radius: 6px;
-      padding: 4px 8px;
+      padding: 8px 12px;
+      min-height: 44px;
+      min-width: 44px;
       cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
     button:focus-visible {
       outline: 2px solid #7eb6ff;
@@ -418,6 +535,7 @@ function panel(doc: Document, recorder: boolean): HTMLElement {
         <button type="button" data-hud-pause>Pause</button>
         <button type="button" data-hud-step>Step</button>
         <button type="button" data-hud-stop>Stop</button>
+        <button type="button" data-hud-close hidden>Close</button>
       </div>
     <div class="recorder" data-hud-recorder hidden>
         <div class="controls">
@@ -445,6 +563,7 @@ function bindUi(shadow: ShadowRoot) {
     pause: shadow.querySelector('[data-hud-pause]') as HTMLButtonElement,
     step: shadow.querySelector('[data-hud-step]') as HTMLButtonElement,
     stop: shadow.querySelector('[data-hud-stop]') as HTMLButtonElement,
+    close: shadow.querySelector('[data-hud-close]') as HTMLButtonElement,
     highlight: shadow.querySelector('[data-hud-highlight]') as HTMLElement,
     recorder: shadow.querySelector('[data-hud-recorder]') as HTMLElement | null,
     record: shadow.querySelector(

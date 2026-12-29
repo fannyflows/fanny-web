@@ -80,8 +80,9 @@ Details: [doc/dom.md](./doc/dom.md). Mapping constants:
 ## HUD
 
 `createHud({ enabled })` shows the current flow, step, and results while a
-run is in progress, with pause, step, and stop. It mounts only when the
-flag is on. `recorder: true` adds a recorder that turns clicks and typing
+run is in progress, with pause, step, stop, and close. It mounts only when
+the flag is on, docks to the top on narrow screens, and keeps page controls
+reachable. `recorder: true` adds a recorder that turns clicks and typing
 into Format 1.0 steps. Details: [doc/hud.md](./doc/hud.md).
 
 ## Example app

@@ -36,14 +36,17 @@ export async function runSampleFlows(): Promise<ExampleRunReport> {
     dom: true,
     hooks: overlay.hooks,
   });
-  const results: FlowRunResult[] = [];
-  for (const flow of catalog.flows) {
-    mountApp(root);
-    results.push(
-      await overlay.run((signal) =>
-        runner.runFlow(flow.id, { catalog, signal }),
-      ),
-    );
-  }
-  return { results };
+  // One `run()` session so Stop aborts the whole batch, not only the
+  // current flow.
+  return overlay.run(async (signal) => {
+    const results: FlowRunResult[] = [];
+    for (const flow of catalog.flows) {
+      if (signal.aborted) break;
+      mountApp(root);
+      const result = await runner.runFlow(flow.id, { catalog, signal });
+      results.push(result);
+      if (signal.aborted || result.status === 'cancelled') break;
+    }
+    return { results };
+  });
 }
