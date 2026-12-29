@@ -25,7 +25,7 @@ npm run check:pack
 | `npm run check:pack`   | `npm pack --dry-run`: SDK has no `mcp/`; MCP has bin  |
 | `npm run example:dev`  | Serve the vanilla example app                         |
 | `npm run build:demo`   | Static demo folder under `examples/vanilla/dist-demo` |
-| `npm run test:e2e`     | Playwright Chromium / WebKit sample-flow checks       |
+| `npm run test:e2e`     | Build the adapter, then Chromium / WebKit checks      |
 | `npm run mcp`          | Run `fanny-web-mcp` (after `npm run build:mcp`)       |
 
 The SDK package has **no runtime dependencies** and does not ship `mcp/` or a
