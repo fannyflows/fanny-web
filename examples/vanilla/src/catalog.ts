@@ -22,7 +22,6 @@ function bundledFlows(): FannyCatalog['flows'] {
 }
 
 let hostFlows: FannyFlow[] | null = null;
-let hostSource: 'remote' | 'vendored' | null = null;
 
 /** Ids that came from the host catalog load, for the runner Host badge. */
 export function hostFlowIds(): Set<string> {
@@ -30,31 +29,19 @@ export function hostFlowIds(): Set<string> {
   return new Set(hostFlows.map((flow) => flow.id));
 }
 
-export function hostCatalogSource(): 'remote' | 'vendored' | null {
-  return state.labHostCatalog ? hostSource : null;
-}
-
 /**
- * Load the published Field desk catalog when the lab switch is on.
- * Offline or a bad response keeps the vendored copy.
+ * Load the host catalog when the lab switch is on. Matches Flutter
+ * `FannyAssets.extraCatalog` (400ms, then smoke + host_smoke).
  */
 export async function refreshHostCatalog(): Promise<void> {
-  if (!state.labHostCatalog) {
-    hostFlows = null;
-    hostSource = null;
-    return;
-  }
-  const loaded = await loadHostCatalog(bundledFlows());
-  hostFlows = loaded.flows;
-  hostSource = loaded.source;
+  hostFlows = await loadHostCatalog();
 }
 
 /** Bundled Field desk catalogs, with the host catalog merged when the lab switch is on. */
 export function fieldDeskCatalog(): FannyCatalog {
   const byId = new Map(bundledFlows().map((flow) => [flow.id, flow]));
-  if (state.labHostCatalog) {
-    const host = hostFlows ?? bundledFlows();
-    for (const flow of host) {
+  if (state.labHostCatalog && hostFlows) {
+    for (const flow of hostFlows) {
       byId.set(flow.id, flow);
     }
   }

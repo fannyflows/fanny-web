@@ -74,6 +74,11 @@ for (const viewport of VIEWPORTS) {
 
     await page.getByTestId('todayRow_pump').click();
     await expect(page.getByTestId('jobTitle')).toBeVisible();
+    await page
+      .locator('.shell.detail')
+      .evaluate((el) =>
+        Promise.all(el.getAnimations().map((animation) => animation.finished)),
+      );
     const job = await page.evaluate(() => {
       const title = document
         .querySelector('[data-testid="jobTitle"]')!

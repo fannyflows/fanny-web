@@ -45,6 +45,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WEEK_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 let rootEl: HTMLElement | undefined;
+let detailEnterKey = '';
 let draggingId: string | null = null;
 let dragArmed = false;
 let dragTimer: number | undefined;
@@ -144,6 +145,7 @@ function btn(
     compact?: boolean;
     expand?: boolean;
     disabled?: boolean;
+    loading?: boolean;
     extra?: string;
   } = {},
 ): string {
@@ -156,10 +158,15 @@ function btn(
   ]
     .filter(Boolean)
     .join(' ');
+  const busy = Boolean(opts.loading);
   return `<button type="button" class="${classes}" ${
     opts.testid ? `data-testid="${opts.testid}"` : ''
-  } ${opts.disabled ? 'disabled' : ''} ${opts.extra ?? ''}>${
-    opts.iconName ? icon(opts.iconName, opts.compact ? 15 : 17) : ''
+  } ${opts.disabled || busy ? 'disabled' : ''} ${opts.extra ?? ''}>${
+    busy
+      ? `<span class="spinner btn-spinner" aria-hidden="true"></span>`
+      : opts.iconName
+        ? icon(opts.iconName, opts.compact ? 15 : 17)
+        : ''
   }<span>${esc(label)}</span></button>`;
 }
 
@@ -214,7 +221,7 @@ async function loadJob(job: Job): Promise<void> {
   if (!jobLoad || jobLoad.id !== job.id) return;
   if (state.labOffline) {
     jobLoad.loading = false;
-    jobLoad.error = `Offline: job ${job.id} could not be loaded`;
+    jobLoad.error = `Bad state: Offline: job ${job.id} could not be loaded`;
     notify();
     return;
   }
@@ -349,7 +356,7 @@ function loginView(): string {
           testid: 'signInButton',
           variant: 'secondary',
           expand: true,
-          disabled: loginBusy,
+          loading: loginBusy,
         })}
         <p class="creds">${DEMO_EMAIL} / ${DEMO_PASSWORD}</p>
       </section>
@@ -418,20 +425,20 @@ function dashboardView(): string {
         : t('dashboard.synced');
   const chip = syncing
     ? ''
-    : `<span class="chip ${syncError ? 'warning' : 'positive'}">${icon(syncError ? 'warning' : 'check_circle', 12)}${esc(syncError ? t('dashboard.syncFailed') : t('dashboard.synced'))}</span>`;
+    : `<span class="chip ${syncError ? 'warning' : 'positive'}">${icon(syncError ? 'warning' : 'done', 12)}${esc(syncError ? t('dashboard.syncFailed') : t('dashboard.synced'))}</span>`;
   return `
     <section class="page">
       <div class="page-head">
         <div>
           <h2>${esc(t('dashboard.today'))}</h2>
-          <p class="mono" data-testid="todayLabel">${isoDate(new Date())}</p>
+          <p class="mono today-date" data-testid="todayLabel">${isoDate(new Date())}</p>
         </div>
         ${btn(t('action.refresh'), {
           testid: 'refreshButton',
           variant: 'secondary',
           iconName: 'refresh',
           compact: true,
-          disabled: syncing,
+          loading: syncing,
         })}
       </div>
       <div class="metrics">
@@ -455,7 +462,7 @@ function dashboardView(): string {
       <div class="card list">
         ${
           state.catalog.length === 0
-            ? `<div class="empty"><strong>${esc(t('board.empty'))}</strong></div>`
+            ? `<div class="empty">${icon('done', 28)}<strong>${esc(t('board.empty'))}</strong></div>`
             : state.catalog
                 .slice(0, 5)
                 .map((job) => jobRow(job, 'todayRow_'))
@@ -500,7 +507,7 @@ function boardView(): string {
         })}
         ${btn(t('action.markDone'), {
           testid: 'doneButton',
-          iconName: 'check_circle',
+          iconName: 'done',
           expand: true,
           disabled: state.done.length === 0,
         })}
@@ -576,7 +583,7 @@ function scheduleView(): string {
         })}
         ${btn(t('action.bookVisit'), {
           testid: 'bookVisitButton',
-          iconName: 'event',
+          iconName: 'schedule',
           expand: true,
         })}
       </article>
@@ -585,7 +592,7 @@ function scheduleView(): string {
 
 function inboxView(): string {
   return `
-    <section class="page">
+    <section class="page inbox-page">
       <div class="page-head">
         <h2>${esc(t('inbox.title'))} <span class="hint" data-testid="inboxCount">${state.inbox.length}</span></h2>
         ${btn(t('action.archiveAll'), {
@@ -657,7 +664,7 @@ function settingsView(): string {
         </div>
       </div>
       <h3 class="section-title">${esc(t('settings.lab'))}</h3>
-      <p class="hint">${esc(t('settings.labIntro'))}</p>
+      <p class="hint lab-intro">${esc(t('settings.labIntro'))}</p>
       <div class="card settings-card">
         ${labSwitch('brokenLayoutSwitch', t('settings.brokenLayout'), t('settings.brokenLayoutHint'), state.labBrokenLayout)}
         <div class="rule"></div>
@@ -667,7 +674,7 @@ function settingsView(): string {
         <div class="rule"></div>
         ${labSwitch('hostCatalogSwitch', t('settings.hostCatalog'), t('settings.hostCatalogHint'), state.labHostCatalog)}
       </div>
-      <p class="hint">${esc(t('settings.labHint'))}</p>
+      <p class="hint lab-hint">${esc(t('settings.labHint'))}</p>
       ${
         state.labBrokenLayout
           ? `<div class="broken-row" data-testid="brokenRow">${[1, 2, 3, 4, 5]
@@ -680,6 +687,7 @@ function settingsView(): string {
       ${btn(t('action.signOut'), {
         testid: 'signOutButton',
         variant: 'secondary',
+        expand: true,
       })}
     </section>`;
 }
@@ -691,7 +699,7 @@ function labSwitch(
   on: boolean,
 ): string {
   return `<label class="switch-row">
-    <span><strong>${esc(title)}</strong><small>${esc(hint)}</small></span>
+    <span>${esc(title)}<small>${esc(hint)}</small></span>
     <input class="switch" data-testid="${key}" type="checkbox" ${on ? 'checked' : ''} />
   </label>`;
 }
@@ -768,10 +776,12 @@ function jobView(job: Job): string {
   if (!load || load.loading) {
     body = `<div class="loader" data-testid="jobLoader"><div class="spinner"></div><span>${esc(t('job.loading'))}</span></div>`;
   } else if (load.error) {
-    body = `<div class="page"><div class="empty">${icon('cloud_off', 28)}<strong>${esc(t('job.offline'))}</strong>
+    body = `<div class="job-error"><div class="empty">${icon('cloud_off', 28)}<strong>${esc(t('job.offline'))}</strong>
+      <p>${esc(load.error)}</p>
+    </div>
       <p data-testid="jobError">${esc(load.error)}</p>
       ${btn(t('action.retry'), { testid: 'retryButton', iconName: 'refresh' })}
-    </div></div>`;
+    </div>`;
   } else {
     const allChecked = load.checked.size === load.checklist.length;
     const overview = `
@@ -792,7 +802,7 @@ function jobView(job: Job): string {
           })}
           ${btn(t('action.complete'), {
             testid: 'completeButton',
-            iconName: 'check_circle',
+            iconName: 'done',
             expand: true,
             disabled: !allChecked || load.completed,
           })}
@@ -818,7 +828,7 @@ function jobView(job: Job): string {
         <article class="card">
           <div class="chip-row">
             <span class="chip info">${icon('place', 12)}${esc(job.subtitle)}</span>
-            ${load.completed ? `<span class="chip positive">${icon('check_circle', 12)}${esc(t('job.completed'))}</span>` : ''}
+            ${load.completed ? `<span class="chip positive">${icon('done', 12)}${esc(t('job.completed'))}</span>` : ''}
           </div>
           <p data-testid="jobSummary" style="margin-top:8px">${esc(load.summary)}</p>
         </article>
@@ -836,7 +846,7 @@ function jobView(job: Job): string {
       </section>`;
   }
   return `
-    <div class="shell detail slide-in">
+    <div class="shell detail${detailEnterClass(`job:${job.id}`)}">
       <header class="appbar">
         <button type="button" class="icon-btn" data-back aria-label="Back">${icon('arrow_back', 20)}</button>
         <strong class="detail-title" data-testid="jobTitle">${esc(job.title)}</strong>
@@ -848,7 +858,7 @@ function jobView(job: Job): string {
 
 function siteView(): string {
   return `
-    <div class="shell detail slide-in">
+    <div class="shell detail${detailEnterClass('site')}">
       <header class="appbar">
         <button type="button" class="icon-btn" data-back aria-label="Back">${icon('arrow_back', 20)}</button>
         <strong class="detail-title" data-testid="siteTitle">${esc(t('site.title'))}</strong>
@@ -906,12 +916,12 @@ function breakSheet(): string {
   ) => `<button type="button" class="fault" data-testid="${key}">
       <span class="fault-ico">${icon(glyph, 18)}</span>
       <span class="fault-copy"><strong>${esc(title)}</strong><span>${esc(hint)}</span></span>
-      ${icon('play_arrow', 20)}
+      ${icon('play_arrow', 24)}
     </button>`;
   return `<div class="sheet-backdrop ${phone ? 'sheet-mode' : 'dialog-mode'}" data-close-break>
-    <div class="sheet" data-testid="breakTheAppSheet" role="dialog">
+    <div class="sheet break-sheet" data-testid="breakTheAppSheet" role="dialog">
       ${phone ? '<div class="drag-handle"></div>' : ''}
-      <h2 style="font-size:15px">${esc(t('break.title'))}</h2>
+      <h2>${esc(t('break.title'))}</h2>
       <p class="hint">${esc(t('break.subtitle'))}</p>
       ${fault('breakFaultBrokenLayout', t('break.brokenLayout'), t('break.brokenLayoutHint'), 'warning')}
       ${fault('breakFaultFlakySync', t('break.flakySync'), t('break.flakySyncHint'), 'refresh')}
@@ -933,6 +943,12 @@ function breakSheet(): string {
 
 let dialogHtml = '';
 
+function detailEnterClass(key: string): string {
+  if (detailEnterKey === key) return '';
+  detailEnterKey = key;
+  return ' slide-in';
+}
+
 function render(): void {
   if (!rootEl) return;
   applyChrome();
@@ -951,15 +967,20 @@ function render(): void {
   }
   const route = state.route;
   let html = '';
-  if (!state.signedIn || route.name === 'login') html = loginView();
-  else if (route.name === 'job') {
+  if (!state.signedIn || route.name === 'login') {
+    detailEnterKey = '';
+    html = loginView();
+  } else if (route.name === 'job') {
     const job =
       [...state.catalog, ...state.done].find(
         (item) => item.id === route.jobId,
       ) ?? DEFAULT_FALLBACK(route.jobId);
     html = job ? jobView(job) : shellView();
   } else if (route.name === 'site') html = siteView();
-  else html = shellView();
+  else {
+    detailEnterKey = '';
+    html = shellView();
+  }
   const launchPill = launchBusy
     ? `<div class="launch-pill" data-testid="demoLaunchBusy">${icon('auto_awesome', 16)}<span>${esc(t('demo.starting'))}</span></div>`
     : '';
@@ -996,11 +1017,29 @@ function bind(): void {
   password?.addEventListener('input', () => {
     loginPassword = password.value;
   });
+  password?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    captureLogin();
+    void signIn();
+  });
 
   $('signInButton')?.addEventListener('click', () => {
     captureLogin();
     void signIn();
   });
+  for (const el of rootEl.querySelectorAll<HTMLElement>(
+    '.btn, .icon-btn, .nav-btn, .job-row, .day, .fault, .segmented button, .inbox-row, .contact',
+  )) {
+    el.addEventListener('pointerdown', (event) => {
+      if ((el as HTMLButtonElement).disabled) return;
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty('--ripple-x', `${event.clientX - rect.left}px`);
+      el.style.setProperty('--ripple-y', `${event.clientY - rect.top}px`);
+      el.classList.remove('rippling');
+      void el.offsetWidth;
+      el.classList.add('rippling');
+    });
+  }
   $('demoStartDismiss')?.addEventListener('click', () => {
     state.demoAvailable = false;
     notify();
@@ -1101,8 +1140,8 @@ function bind(): void {
     if (state.done.length === 0) return;
     const noteText = state.note.trim();
     const headline = noteText || state.done[0]!.title;
-    dialogHtml = `<div class="sheet-backdrop dialog-mode"><div class="sheet" role="dialog">
-      <h2 style="font-size:15px">${esc(t('board.confirmTitle'))}</h2>
+    dialogHtml = `<div class="sheet-backdrop dialog-mode"><div class="sheet confirm-dialog" role="dialog">
+      <h2>${esc(t('board.confirmTitle'))}</h2>
       <p>Finish “${esc(headline)}” at ${esc(state.site)} with ${state.done.length} job${state.done.length === 1 ? '' : 's'}?</p>
       <div class="row">
         <button type="button" class="btn secondary" data-dialog-button="secondary">${esc(t('action.cancel'))}</button>
@@ -1458,5 +1497,21 @@ export function mountApp(root: HTMLElement): void {
   const relayout = () => notify();
   window.addEventListener('resize', relayout);
   window.addEventListener('orientationchange', relayout);
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const applyKeyboard = () => {
+      const inset = Math.max(
+        0,
+        window.innerHeight - viewport.height - viewport.offsetTop,
+      );
+      document.documentElement.style.setProperty(
+        '--keyboard-inset',
+        `${inset}px`,
+      );
+    };
+    viewport.addEventListener('resize', applyKeyboard);
+    viewport.addEventListener('scroll', applyKeyboard);
+    applyKeyboard();
+  }
   render();
 }
