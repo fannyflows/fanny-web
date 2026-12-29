@@ -236,6 +236,74 @@ test('runs the sample flows', async ({ page }, testInfo) => {
   await expect(page.getByText('Finished')).toBeVisible();
 });
 
+test('expanded steps and tools keep the HUD bar on the visual viewport', async ({
+  page,
+}, testInfo) => {
+  const phone =
+    testInfo.project.name === 'webkit-iphone' ||
+    testInfo.project.name === 'chromium';
+  test.skip(!phone, 'HUD expand coverage runs on WebKit iPhone and Chromium');
+  if (testInfo.project.name === 'chromium') {
+    await page.setViewportSize({ width: 390, height: 664 });
+  }
+
+  await page.goto('/?fanny=1');
+  await expect(page.getByTestId('run-flows')).toBeVisible();
+  await page.waitForFunction(() => Boolean(window.fannyExample));
+
+  await page.evaluate(() => {
+    window.fannyExample!.setPace('fast');
+    window.fannyExample!.pause();
+  });
+  const pending = page.evaluate(() => window.fannyExample!.runAll());
+
+  const hud = page.locator('[data-fanny-hud]');
+  await expect(hud).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+
+  const measure = () =>
+    page.evaluate(() => {
+      const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+      const root = host.shadowRoot!;
+      const bar = root.querySelector('.bar') as HTMLElement;
+      const steps = root.querySelector('[data-hud-steps-panel]') as HTMLElement;
+      const tools = root.querySelector('[data-hud-tools-panel]') as HTMLElement;
+      const vv = window.visualViewport;
+      const barRect = bar.getBoundingClientRect();
+      const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      return {
+        barBottom: barRect.bottom,
+        stepsTop: steps.hidden ? null : steps.getBoundingClientRect().top,
+        toolsTop: tools.hidden ? null : tools.getBoundingClientRect().top,
+        visibleBottom,
+        hostBottom: host.style.getPropertyValue('bottom'),
+      };
+    });
+
+  const collapsed = await measure();
+  expect(collapsed.barBottom).toBeLessThanOrEqual(collapsed.visibleBottom + 1);
+  expect(collapsed.hostBottom).toContain('safe-area-inset-bottom');
+
+  await page.getByRole('button', { name: 'Toggle list' }).click();
+  await expect(hud.locator('[data-hud-steps-panel]')).toBeVisible();
+  const stepsOpen = await measure();
+  expect(stepsOpen.barBottom).toBeLessThanOrEqual(stepsOpen.visibleBottom + 1);
+  expect(Math.abs(stepsOpen.barBottom - collapsed.barBottom)).toBeLessThan(1.5);
+  expect(stepsOpen.stepsTop).not.toBeNull();
+  expect(stepsOpen.stepsTop!).toBeGreaterThanOrEqual(0);
+
+  await page.getByRole('button', { name: 'Tools' }).click();
+  await expect(hud.locator('[data-hud-tools-panel]')).toBeVisible();
+  const toolsOpen = await measure();
+  expect(toolsOpen.barBottom).toBeLessThanOrEqual(toolsOpen.visibleBottom + 1);
+  expect(Math.abs(toolsOpen.barBottom - collapsed.barBottom)).toBeLessThan(1.5);
+  expect(toolsOpen.toolsTop).not.toBeNull();
+  expect(toolsOpen.toolsTop!).toBeGreaterThanOrEqual(0);
+
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await pending;
+});
+
 test('demo pace shows intermediate steps before Finished', async ({
   page,
 }, testInfo) => {
