@@ -60,7 +60,7 @@ export async function waitForMatch(
   const budget = timeoutMs(params, ctx.defaultTimeout);
   const deadline = Date.now() + budget;
   const requireVisible = params.visible === true || ctx.requireVisible === true;
-  const target = describeFinder(params, ctx.selector);
+  const target = describeFinder(params, ctx.selector, ctx.role);
 
   while (true) {
     throwIfAborted(ctx.signal);
@@ -87,7 +87,7 @@ export async function waitUntilGone(
 ): Promise<void> {
   const budget = timeoutMs(params, ctx.defaultTimeout);
   const deadline = Date.now() + budget;
-  const target = describeFinder(params, ctx.selector);
+  const target = describeFinder(params, ctx.selector, ctx.role);
 
   while (true) {
     throwIfAborted(ctx.signal);

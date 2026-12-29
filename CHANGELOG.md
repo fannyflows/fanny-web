@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- DOM driver: `extensions.web.role` finds an element by ARIA role and
+  accessible name. `extensions.web.selector` still wins when both are set
 - Sync conformance cases and schema from the format repo: `continueOnFail`
   disables retry, `require` runs before `when` and is never retried,
   `alwaysRun` still evaluates `require`, and fractional `timeoutSeconds`
