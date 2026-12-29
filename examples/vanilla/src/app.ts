@@ -833,7 +833,7 @@ function siteView(): string {
         <strong class="detail-title" data-testid="siteTitle">${esc(t('site.title'))}</strong>
       </header>
       <main class="shell-main">
-        <section class="page">
+        <section class="page site-page">
           <article class="card form">
             <div class="card-title"><h3>${esc(t('action.addContact'))}</h3></div>
             ${field({
