@@ -1,4 +1,5 @@
 import { DEFAULT_TEST_ID_ATTRIBUTE } from '../web.js';
+import { accessibleName, roleMatches } from './role.js';
 import { assertPortableFinder } from './unsupported.js';
 import {
   accessibleLabel,
@@ -14,6 +15,8 @@ export type FindOptions = {
   resolveL10n?: (key: string) => string | undefined;
   /** CSS selector from `extensions.web.selector`; wins over other finders. */
   selector?: string;
+  /** ARIA role from `extensions.web.role`. Ignored when `selector` is set. */
+  role?: string;
   /** When true, drop matches that are not visible. */
   requireVisible?: boolean;
 };
@@ -151,9 +154,16 @@ function elementMatches(
   }
   const label = asString(params.label);
   if (label != null) {
-    if (!textMatches(accessibleLabel(el), label, exact, ignoreCase)) {
+    const name =
+      options.role && !options.selector
+        ? accessibleName(el)
+        : accessibleLabel(el);
+    if (!textMatches(name, label, exact, ignoreCase)) {
       return false;
     }
+  }
+  if (options.role && !options.selector && !roleMatches(el, options.role)) {
+    return false;
   }
   const identifier = asString(params.identifier);
   if (identifier != null) {
@@ -225,7 +235,11 @@ export function findElements(
 
   if (options.selector) {
     matches = queryAllDeep(options.root, options.selector);
-  } else if (hasFinderConstraint(params) || params.enabled === true) {
+  } else if (
+    hasFinderConstraint(params) ||
+    params.enabled === true ||
+    Boolean(options.role)
+  ) {
     const identifier = asString(params.identifier);
     const attr = options.testIdAttribute ?? DEFAULT_TEST_ID_ATTRIBUTE;
     const pool =
@@ -257,7 +271,7 @@ export function findElements(
 
   if (params.unique === true && matches.length > 1) {
     throw new Error(
-      `Finder unique=true matched ${matches.length} elements (${describeFinder(params, options.selector)})`,
+      `Finder unique=true matched ${matches.length} elements (${describeFinder(params, options.selector, options.role)})`,
     );
   }
 
@@ -280,9 +294,11 @@ function attributeSelector(attr: string, value: string): string {
 export function describeFinder(
   params: Record<string, unknown>,
   selector?: string,
+  role?: string,
 ): string {
   const parts: string[] = [];
   if (selector) parts.push(`selector=${selector}`);
+  else if (role) parts.push(`role=${role}`);
   if (params.identifier != null) parts.push(`identifier=${params.identifier}`);
   if (params.text != null) parts.push(`text=${params.text}`);
   if (params.label != null) parts.push(`label=${params.label}`);
@@ -299,4 +315,11 @@ export function webSelectorOf(step: {
 }): string | undefined {
   const selector = step.extensions?.web?.selector;
   return typeof selector === 'string' && selector.trim() ? selector : undefined;
+}
+
+export function webRoleOf(step: {
+  extensions?: { web?: Record<string, unknown> };
+}): string | undefined {
+  const role = step.extensions?.web?.role;
+  return typeof role === 'string' && role.trim() ? role.trim() : undefined;
 }

@@ -62,15 +62,18 @@ const result = await runner.runFlow('checkout');
 ```
 
 The runner expands `ui.runFlow`, evaluates `require` / `when` / `expect`,
-honours `retry`, `continueOnFail`, `alwaysRun`, and records step outcomes for
-later reporting. Details: [doc/runner.md](./doc/runner.md).
+honours `retry`, `continueOnFail`, `alwaysRun`, and records step outcomes.
+`toJsonReport`, `toJunitReport`, and `exportToPlaywright` turn a result or a
+flow into a report or a Playwright test file.
+Details: [doc/runner.md](./doc/runner.md), [doc/reports.md](./doc/reports.md).
 
 ## DOM driver
 
 Pass `dom: true` (or `createDomDriver({ root, testIdAttribute })`) to run
 portable `ui.*` actions on the page. `identifier` matches `data-testid` by
-default; `extensions.web.selector` wins when present. Password field values
-are masked in results and hooks.
+default; `extensions.web.selector` wins when present.
+`extensions.web.role` matches an ARIA role and, with `label`, the accessible
+name. Password field values are masked in results and hooks.
 Details: [doc/dom.md](./doc/dom.md). Mapping constants:
 [doc/web-mapping.md](./doc/web-mapping.md).
 
@@ -87,6 +90,7 @@ into Format 1.0 steps. Details: [doc/hud.md](./doc/hud.md).
 with a sample format 1.0 catalog. Start it with `npm run example:dev` and
 open `?fanny=1`. Fanny loads only when that flag (or Vite `DEV`) is on.
 Browser checks: `npm run test:e2e`. Details: [doc/example.md](./doc/example.md).
+Live demo: [https://fannyflows.dev/demo/web/](https://fannyflows.dev/demo/web/).
 
 ## Safety
 

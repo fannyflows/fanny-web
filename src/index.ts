@@ -78,6 +78,11 @@ export {
 } from './web.js';
 export type { FlutterOnlyFinderKey, WebFinderConfig } from './web.js';
 
+export { toJsonReport, toJunitReport } from './reports.js';
+export type { JsonReport, JsonReportRun, JsonReportStep } from './reports.js';
+export { exportToPlaywright } from './playwright-export.js';
+export type { PlaywrightExportOptions } from './playwright-export.js';
+
 export { createRunner } from './runner/runner.js';
 export type { FannyRunner } from './runner/runner.js';
 

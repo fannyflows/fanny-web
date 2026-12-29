@@ -13,6 +13,22 @@ Open `http://127.0.0.1:4173/?fanny=1`. Fanny stays off when `?fanny=0`, and
 on a production build it stays off unless the query flag is set. Vite `DEV`
 also turns it on for local work.
 
+## Static demo
+
+```bash
+npm run build:demo
+```
+
+That command writes a self-contained folder at `examples/vanilla/dist-demo`.
+Asset URLs are relative, so the folder can be served under `/demo/web/`.
+The demo build turns Fanny and the HUD on, and the page explains how to run
+the sample flows. `?fanny=0` still turns Fanny off.
+
+CI builds that folder and uploads it as the `fanny-web-demo` artifact. The
+hosted copy is meant to live at
+[https://fannyflows.dev/demo/web/](https://fannyflows.dev/demo/web/). This
+repository does not deploy it.
+
 Sample catalog: `examples/vanilla/flows/catalog.json` (format 1.0).
 
 | Flow                    | What it covers                                              |

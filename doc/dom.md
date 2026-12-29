@@ -22,15 +22,16 @@ const result = await runner.runFlow('checkout');
 
 All listed constraints must hold (AND).
 
-| Concern                   | Web behaviour                                                                                 |
-| ------------------------- | --------------------------------------------------------------------------------------------- |
-| `extensions.web.selector` | CSS selector. When present, it wins over other finders.                                       |
-| `identifier`              | Exact match on `data-testid` (override with `testIdAttribute`).                               |
-| `text`                    | Substring of visible text, or whole string when `exactText` is true.                          |
-| `label`                   | `aria-label`, labelled-by, associated `<label>`, `title`, or image `alt`.                     |
-| `visible` / `enabled`     | Visible means rendered, non-zero size, and not hidden. Enabled keeps enabled matches.         |
-| Open shadow roots         | Traversed for selectors, identifiers, and text.                                               |
-| Flutter-only keys         | `key`, `type`, `icon`, `withinKey`, `withinType`, `scopeType` fail with status `unsupported`. |
+| Concern                   | Web behaviour                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `extensions.web.selector` | CSS selector. When present, it wins over other finders.                                                                            |
+| `extensions.web.role`     | ARIA role, implicit or explicit. Combined with `label` as the accessible name. Ignored when a selector is present.                 |
+| `identifier`              | Exact match on `data-testid` (override with `testIdAttribute`).                                                                    |
+| `text`                    | Substring of visible text, or whole string when `exactText` is true.                                                               |
+| `label`                   | `aria-label`, labelled-by, associated `<label>`, `title`, or image `alt`. With `extensions.web.role`, this is the accessible name. |
+| `visible` / `enabled`     | Visible means rendered, non-zero size, and not hidden. Enabled keeps enabled matches.                                              |
+| Open shadow roots         | Traversed for selectors, identifiers, and text.                                                                                    |
+| Flutter-only keys         | `key`, `type`, `icon`, `withinKey`, `withinType`, `scopeType` fail with status `unsupported`.                                      |
 
 Waits poll until the finder matches or `timeoutSeconds` elapses (driver
 default 15s). Fractional seconds are allowed. Polling honours the step
