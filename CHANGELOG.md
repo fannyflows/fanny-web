@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- HUD: touch-friendly controls, a Close control after a run, top docking on
+  narrow viewports with safe-area insets, and sample runs that stop the whole
+  batch from one `run()` session
+- Docs: [doc/hud.md](./doc/hud.md), [doc/example.md](./doc/example.md)
 - HUD recorder: Record turns clicks and typing into Format 1.0 steps, shows
   the catalog for copy or download, masks password values, and can suggest
   `ui.waitFor` steps for elements that appeared

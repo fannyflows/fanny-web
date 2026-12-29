@@ -18,7 +18,7 @@ if (isDemoBuild()) {
     'This page runs Fanny Flow Format sample flows in the browser, with the run HUD turned on.';
   const how = document.createElement('p');
   how.textContent =
-    'Click Run sample flows. The first flow signs in and opens a note. The second shows a soft failure and cleanup. Use Pause, Step, and Stop on the HUD while a flow is running. Add ?fanny=0 to the address to view the page with Fanny off.';
+    'Tap Run sample flows. The first flow signs in and opens a note. The second shows a soft failure and cleanup. Use Pause, Step, and Stop on the HUD while a flow is running; Stop ends the whole batch. Close hides the HUD when a run finishes. Add ?fanny=0 to the address to view the page with Fanny off.';
   intro.append(heading, lead, how);
   root.before(intro);
 }
