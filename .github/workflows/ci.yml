@@ -25,6 +25,9 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Install MCP server
+        run: npm ci --prefix mcp
+
       - name: Schema sync
         run: npm run check:schema
 
@@ -39,6 +42,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Pack boundaries
+        run: npm run check:pack
 
       - name: Example typecheck
         run: npm run example:typecheck
@@ -58,6 +64,9 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Install MCP server
+        run: npm ci --prefix mcp
 
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps chromium webkit

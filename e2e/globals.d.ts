@@ -25,5 +25,8 @@ declare global {
       runAll: () => Promise<ExampleReport>;
       runFlow: (flowId: string) => Promise<ExampleReport>;
     };
+    fannyMcpBridge?: {
+      close: () => void;
+    };
   }
 }

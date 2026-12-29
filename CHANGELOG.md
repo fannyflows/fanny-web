@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- MCP: `fanny-web-mcp` stdio server and tree-shakeable `fanny-web/mcp-bridge`
+  page client. The page connects to a loopback WebSocket (`127.0.0.1` + token)
+  when Fanny is on. Tools mirror Flutter `fanny_mcp` (`fanny_ping`,
+  `fanny_outline`, `fanny_catalog`, `fanny_step`, `fanny_run`, `fanny_run_all`,
+  `fanny_report`, `fanny_close`, `fanny_shot`, `fanny_recording`). Default
+  read-only; `--allow-mutations` enables writes. App text is framed as
+  untrusted data. `fanny_shot` uses the host `captureScreenshot` hook or
+  reports unsupported
+- Packaging: published `fanny-web` ships `fanny-web/mcp-bridge` only — no
+  `bin`, no `mcp/` server files, no MCP runtime deps. Private `mcp/` package
+  owns `fanny-web-mcp` and its Node dependencies; run from the repo with
+  `npm run mcp` until that package is published. CI `npm run check:pack`
+  asserts the split
+- Docs: [doc/mcp.md](./doc/mcp.md), [README.md](./README.md)
 - Example: Field desk web port of the Flutter example, with the same screens,
   `data-testid` identifiers, credentials, dark mode, and Follow pace. The 22
   Flutter flow catalogs are vendored unchanged; `npm run sync:field-desk-flows`

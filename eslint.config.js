@@ -6,8 +6,10 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      'mcp/dist/**',
       'examples/vanilla/dist-demo/**',
       'node_modules/**',
+      'mcp/node_modules/**',
       'coverage/**',
     ],
   },

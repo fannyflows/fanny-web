@@ -3,6 +3,7 @@ node_modules/
 
 # Build
 dist/
+mcp/dist/
 examples/vanilla/dist-demo/
 *.tsbuildinfo
 
@@ -34,3 +35,4 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+.fanny-mcp-uri
