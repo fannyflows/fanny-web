@@ -86,6 +86,7 @@ flag is on. Details: [doc/hud.md](./doc/hud.md).
 with a sample format 1.0 catalog. Start it with `npm run example:dev` and
 open `?fanny=1`. Fanny loads only when that flag (or Vite `DEV`) is on.
 Browser checks: `npm run test:e2e`. Details: [doc/example.md](./doc/example.md).
+Live demo: [https://fannyflows.dev/demo/web/](https://fannyflows.dev/demo/web/).
 
 ## Safety
 
