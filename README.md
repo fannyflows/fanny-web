@@ -105,6 +105,10 @@ Start it with `npm run example:dev` and open `?fanny=1`. Credentials:
 `DEV`) is on. Browser checks: `npm run test:e2e`. Details:
 [doc/example.md](./doc/example.md).
 Live demo: [https://fannyflows.dev/demo/web/](https://fannyflows.dev/demo/web/).
+The 22 Field desk flows are pinned by `examples/vanilla/demo_flows.lock`
+(`npm run sync:field-desk-flows -- --check`). The Host catalog switch loads
+`https://fannyflows.dev/flows/field-desk/v1/index.json` and falls back to the
+vendored copy when that request fails.
 
 ## MCP bridge
 

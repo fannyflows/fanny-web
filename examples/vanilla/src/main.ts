@@ -6,7 +6,11 @@ import {
   setRunAllHandler,
   setWatchHandler,
 } from './app.js';
-import { fieldDeskCatalog } from './catalog.js';
+import {
+  fieldDeskCatalog,
+  hostFlowIds,
+  refreshHostCatalog,
+} from './catalog.js';
 import { isDemoBuild, isFannyEnabled } from './fanny-flag.js';
 import type { ExampleRunReport } from './run-flows.js';
 import { state, subscribe } from './state.js';
@@ -46,10 +50,12 @@ if (isFannyEnabled()) {
       pause: pauseExampleHud,
       setPace: setExamplePace,
     };
+    const catalogReady = refreshHostCatalog();
     const runnerPage = createFlowRunnerPage({
       enabled: true,
-      flows: () =>
-        fieldDeskCatalog().flows.map((flow) => ({
+      flows: () => {
+        const hostIds = hostFlowIds();
+        return fieldDeskCatalog().flows.map((flow) => ({
           id: flow.id,
           name: flow.name,
           description: flow.description,
@@ -58,12 +64,13 @@ if (isFannyEnabled()) {
           mutates: flow.mutates,
           excludeFromRunAll: flow.excludeFromRunAll,
           hidden: flow.hidden,
-          host: flow.id === 'host_smoke' || flow.name.includes('host'),
+          host: hostIds.has(flow.id),
           steps: flow.steps.map((step) => ({
             name: step.name,
             group: step.group,
           })),
-        })),
+        }));
+      },
       onRun: (ids) => {
         void runFlowIds(ids);
       },
@@ -76,7 +83,7 @@ if (isFannyEnabled()) {
       void runSampleFlows().finally(() => setLaunchBusy(false));
     });
     setRunAllHandler(() => {
-      runnerPage.open();
+      void catalogReady.then(() => runnerPage.open());
     });
     setBreakFlowHandler((flowId) => {
       setExamplePace('follow');
@@ -88,6 +95,7 @@ if (isFannyEnabled()) {
       pace = state.pace;
       setExamplePace(state.pace);
     });
+    await catalogReady;
     const { bootMcpBridge } = await import('./mcp-bridge-boot.js');
     await bootMcpBridge();
   };

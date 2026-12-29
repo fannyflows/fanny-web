@@ -7,9 +7,14 @@ import {
   type UiFlowPace,
 } from '../../../src/index.js';
 import { resolveL10n } from './app.js';
-import { fieldDeskCatalog, runAllFlows } from './catalog.js';
+import {
+  fieldDeskCatalog,
+  refreshHostCatalog,
+  runAllFlows,
+} from './catalog.js';
 import { isDemoBuild } from './fanny-flag.js';
 import { registerFieldDeskActions } from './handlers.js';
+import { captureFieldDesk } from './screenshot.js';
 import { resetToHome, state } from './state.js';
 
 export type ExampleRunReport = {
@@ -56,6 +61,7 @@ export function setExamplePace(pace: UiFlowPace): void {
 async function runFlows(ids: string[]): Promise<ExampleRunReport> {
   const overlay = exampleHud();
   overlay.setPace(state.pace);
+  await refreshHostCatalog();
   const catalog = fieldDeskCatalog();
   const runner = createRunner({
     enabled: true,
@@ -63,7 +69,13 @@ async function runFlows(ids: string[]): Promise<ExampleRunReport> {
     pace: () => overlay.pace,
     paceTimings: shortTimings(),
     paceGate: (signal) => overlay.waitPaceGate(signal),
-    dom: { resolveL10n },
+    dom: {
+      resolveL10n,
+      captureScreenshot: async () => {
+        const shot = await captureFieldDesk();
+        return { bytes: shot.bytes, dataUrl: shot.dataUrl };
+      },
+    },
     hooks: overlay.hooks,
   });
   registerFieldDeskActions(runner, {

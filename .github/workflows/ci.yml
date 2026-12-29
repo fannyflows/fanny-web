@@ -31,6 +31,9 @@ jobs:
       - name: Schema sync
         run: npm run check:schema
 
+      - name: Field desk flow pin
+        run: npm run sync:field-desk-flows -- --check
+
       - name: Lint
         run: npm run lint
 

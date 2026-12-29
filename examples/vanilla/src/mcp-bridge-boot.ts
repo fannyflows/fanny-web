@@ -1,4 +1,9 @@
-import { fieldDeskCatalog, runAllFlows } from './catalog.js';
+import {
+  fieldDeskCatalog,
+  refreshHostCatalog,
+  runAllFlows,
+} from './catalog.js';
+import { captureFieldDesk } from './screenshot.js';
 import { isFannyEnabled } from './fanny-flag.js';
 import { registerFieldDeskActions } from './handlers.js';
 import { resolveL10n } from './app.js';
@@ -27,9 +32,11 @@ export async function bootMcpBridge(): Promise<void> {
   const { connectMcpBridge, createMcpBridgeHost } =
     await import('../../../src/mcp-bridge/index.js');
 
+  await refreshHostCatalog();
   const host = createMcpBridgeHost({
     enabled: true,
     catalog: () => fieldDeskCatalog(),
+    captureScreenshot: async () => (await captureFieldDesk()).png,
     registerActions: (runner) => {
       registerFieldDeskActions(runner, {
         setPace: () => undefined,
