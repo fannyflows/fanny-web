@@ -10,7 +10,7 @@ project notes that would clutter that page.
 - [Reports](./reports.md) — JSON, JUnit, and Playwright export
 - [DOM driver](./dom.md) — finders, `ui.*` actions, password masking
 - [HUD](./hud.md) — run overlay, highlight, pause / step / stop
-- [Example app](./example.md) — sample UI, catalog, and browser flows
+- [Example app](./example.md) — Field desk screens, vendored flows, and the static demo
 - [Web mapping](./web-mapping.md) — `data-testid`, CSS selectors, Flutter-only finders
 - [Development](./development.md) — scripts, tooling, and local checks
 - [Feature flag](./feature-flag.md) — why Fanny must stay gated

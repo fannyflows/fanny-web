@@ -12,7 +12,7 @@ import {
   webRoleOf,
   webSelectorOf,
 } from './find.js';
-import { UnsupportedOnWebError, assertPortableFinder } from './unsupported.js';
+import { assertPortableFinder } from './unsupported.js';
 import {
   PASSWORD_MASK,
   isPasswordField,
@@ -93,12 +93,6 @@ function ok(
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return { status: 'ok', action, ...extra };
-}
-
-function unsupported(action: string, message: string): never {
-  throw new UnsupportedOnWebError(
-    `Action "ui.${action}" is unsupported on web: ${message}`,
-  );
 }
 
 function asString(value: unknown): string | undefined {
@@ -659,10 +653,234 @@ export function createDomHandlers(
     return payload;
   };
 
-  const unsupportedAction =
-    (name: string, reason: string): ActionHandler =>
-    async () =>
-      unsupported(name, reason);
+  async function findByKey(
+    key: string,
+    ctx: ActionContext,
+    timeoutSeconds?: number,
+  ) {
+    return waitMatch(
+      {
+        key,
+        ...(timeoutSeconds != null ? { timeoutSeconds } : {}),
+      },
+      env,
+      ctx,
+      true,
+    );
+  }
+
+  const selectOption: ActionHandler = async (params, ctx) => {
+    assertPortableFinder(params, `Step "${ctx.step.id}"`);
+    const text = asString(params.text);
+    if (!text) throw new Error('text is required for ui.selectOption');
+    const finderParams = { ...params };
+    delete finderParams.text;
+    const wait = await waitMatch(finderParams, env, ctx, true);
+    const el = wait.element;
+    const select =
+      el instanceof HTMLSelectElement ? el : el.querySelector('select');
+    if (!(select instanceof HTMLSelectElement)) {
+      throw new Error(
+        `ui.selectOption needs a <select> at ${describeFinder(params, selectorFor(ctx))}`,
+      );
+    }
+    const option = [...select.options].find(
+      (item) =>
+        item.textContent?.trim() === text ||
+        item.value === text ||
+        item.label === text,
+    );
+    if (!option) {
+      throw new Error(`No option "${text}" in ${describeFinder(params)}`);
+    }
+    select.value = option.value;
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await afterVisualAction(env, ctx.signal);
+    return ok('selectOption', { text, value: option.value });
+  };
+
+  const confirmDialog: ActionHandler = async (params, ctx) => {
+    const button =
+      asString(params.button) === 'secondary' ? 'secondary' : 'primary';
+    const timeout =
+      typeof params.timeoutSeconds === 'number' ? params.timeoutSeconds : 15;
+    const deadline = Date.now() + timeout * 1000;
+    let dialog: Element | undefined;
+    while (!dialog) {
+      if (ctx.signal.aborted) {
+        const err = new Error('The operation was aborted.');
+        err.name = 'AbortError';
+        throw err;
+      }
+      dialog = [...document.querySelectorAll('[role="dialog"]')].find((el) =>
+        isVisible(el),
+      );
+      if (dialog) break;
+      if (Date.now() >= deadline) {
+        throw new Error('Timed out waiting for a dialog');
+      }
+      await new Promise((r) => setTimeout(r, env.pollInterval));
+    }
+    const named = dialog.querySelector(`[data-dialog-button="${button}"]`);
+    const buttons = [...dialog.querySelectorAll('button')];
+    const fallback =
+      button === 'secondary' ? buttons[0] : buttons[buttons.length - 1];
+    const target = named ?? fallback;
+    if (!target) throw new Error(`Dialog has no ${button} button`);
+    clickElement(target);
+    await afterVisualAction(env, ctx.signal);
+    return ok('confirmDialog', { button });
+  };
+
+  const drag: ActionHandler = async (params, ctx) => {
+    assertPortableFinder(params, `Step "${ctx.step.id}"`);
+    const fromKey = asString(params.fromKey) ?? asString(params.key);
+    const toKey = asString(params.toKey);
+    if (!fromKey || !toKey) {
+      throw new Error('fromKey and toKey are required for ui.drag');
+    }
+    const timeout =
+      typeof params.timeoutSeconds === 'number'
+        ? params.timeoutSeconds
+        : undefined;
+    const from = await findByKey(fromKey, ctx, timeout);
+    const to = await findByKey(toKey, ctx, timeout);
+    await ensureVisible(from.element, env, ctx.signal);
+    await ensureVisible(to.element, env, ctx.signal);
+    const holdMs =
+      typeof params.holdMs === 'number' && params.holdMs >= 0
+        ? params.holdMs
+        : 250;
+    const fromRect = from.element.getBoundingClientRect();
+    const toRect = to.element.getBoundingClientRect();
+    const start = {
+      clientX: fromRect.left + fromRect.width / 2,
+      clientY: fromRect.top + fromRect.height / 2,
+    };
+    const end = {
+      clientX: toRect.left + toRect.width / 2,
+      clientY: toRect.top + toRect.height / 2,
+    };
+    from.element.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        ...start,
+      }),
+    );
+    if (holdMs > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, holdMs);
+        ctx.signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            const err = new Error('The operation was aborted.');
+            err.name = 'AbortError';
+            reject(err);
+          },
+          { once: true },
+        );
+      });
+    }
+    to.element.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        cancelable: true,
+        ...end,
+      }),
+    );
+    to.element.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        ...end,
+      }),
+    );
+    const dragEvent = (type: string, target: Element) => {
+      target.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true }),
+      );
+    };
+    try {
+      dragEvent('dragstart', from.element);
+      dragEvent('dragover', to.element);
+      dragEvent('drop', to.element);
+    } catch {
+      // jsdom may not implement DragEvent; pointer events already fired.
+    }
+    await afterVisualAction(env, ctx.signal);
+    return ok('drag', { fromKey, toKey, holdMs });
+  };
+
+  const assertAbove: ActionHandler = async (params, ctx) => {
+    assertPortableFinder(params, `Step "${ctx.step.id}"`);
+    const key = asString(params.key) ?? asString(params.identifier);
+    const thanKey = asString(params.thanKey);
+    if (!key || !thanKey) {
+      throw new Error('key and thanKey are required for ui.assertAbove');
+    }
+    const timeout =
+      typeof params.timeoutSeconds === 'number'
+        ? params.timeoutSeconds
+        : undefined;
+    const above = await findByKey(key, ctx, timeout);
+    const below = await findByKey(thanKey, ctx, timeout);
+    const top = above.element.getBoundingClientRect();
+    const bottom = below.element.getBoundingClientRect();
+    if (top.bottom > bottom.top + 0.5) {
+      throw new Error(
+        `"${key}" is not above "${thanKey}" (bottom ${top.bottom} > top ${bottom.top})`,
+      );
+    }
+    return ok('assertAbove', { key, thanKey });
+  };
+
+  const auditScreen: ActionHandler = async (params) => {
+    const failOnError = params.failOnError !== false;
+    const findings: string[] = [];
+    const root = env.getRoot();
+    const docEl =
+      root instanceof Document
+        ? root.documentElement
+        : document.documentElement;
+    if (docEl && docEl.scrollWidth > docEl.clientWidth + 2) {
+      findings.push('Document overflows horizontally');
+    }
+    for (const el of allElements(root)) {
+      if (!isVisible(el)) continue;
+      if (!(el instanceof HTMLElement)) continue;
+      const style =
+        typeof getComputedStyle === 'function'
+          ? getComputedStyle(el)
+          : undefined;
+      const overflowX = style?.overflowX ?? '';
+      if (
+        el.scrollWidth > el.clientWidth + 2 &&
+        (overflowX === 'visible' || overflowX === '')
+      ) {
+        findings.push(
+          `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()} overflows horizontally`,
+        );
+      }
+    }
+    const overflowCount = findings.length;
+    const payload = {
+      status: overflowCount && failOnError ? 'failed' : 'ok',
+      action: 'auditScreen',
+      overflowCount,
+      findings,
+    };
+    if (failOnError && overflowCount > 0) {
+      throw new Error(
+        `ui.auditScreen found ${overflowCount} overflow(s):\n${findings
+          .map((line) => `  - ${line}`)
+          .join('\n')}`,
+      );
+    }
+    return payload;
+  };
 
   return {
     'ui.tap': tap,
@@ -680,23 +898,11 @@ export function createDomHandlers(
     'ui.ask': ask,
     'ui.screenshot': screenshot,
     'ui.auditA11y': auditA11y,
-    'ui.selectOption': unsupportedAction(
-      'selectOption',
-      'Flutter-specific action',
-    ),
-    'ui.confirmDialog': unsupportedAction(
-      'confirmDialog',
-      'Flutter-specific action',
-    ),
-    'ui.drag': unsupportedAction('drag', 'Flutter-specific action'),
-    'ui.assertAbove': unsupportedAction(
-      'assertAbove',
-      'Flutter-specific action',
-    ),
-    'ui.auditScreen': unsupportedAction(
-      'auditScreen',
-      'Flutter-specific action',
-    ),
+    'ui.selectOption': selectOption,
+    'ui.confirmDialog': confirmDialog,
+    'ui.drag': drag,
+    'ui.assertAbove': assertAbove,
+    'ui.auditScreen': auditScreen,
   };
 }
 

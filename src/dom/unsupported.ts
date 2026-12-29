@@ -10,20 +10,7 @@ export class UnsupportedOnWebError extends Error {
   }
 }
 
-const FLUTTER_ONLY_ACTION_KEYS = [
-  'key',
-  'type',
-  'icon',
-  'withinKey',
-  'withinType',
-  'scopeType',
-  'fromKey',
-  'toKey',
-  'thanKey',
-  'dialogType',
-  'primaryType',
-  'secondaryType',
-] as const;
+const FLUTTER_ONLY_ACTION_KEYS = ['type', 'withinType', 'scopeType'] as const;
 
 /** Fail when params (or nested finders) use Flutter-only keys. */
 export function assertPortableFinder(

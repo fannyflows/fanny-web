@@ -14,7 +14,7 @@ const DEMO_INTRO = `
     <section class="demo-intro" data-testid="demo-intro">
       <h1>Fanny Web demo</h1>
       <p>This page runs Fanny Flow Format sample flows in the browser, with the run HUD turned on.</p>
-      <p>Tap Run sample flows. The demo starts in Demo pace so each step is easy to follow, with a short caption under the page. Use Follow, Fast, or Demo on the HUD to change the pace. Pause, Step, and Stop work while a flow is running; Stop ends the whole batch. When the batch finishes, the HUD shows a Finished summary. Close hides it. Add ?fanny=0 to the address to view the page with Fanny off.</p>
+      <p>Field desk is the Flutter example ported to the web. It opens in dark mode and Follow pace. Use Watch Fanny work to run the vendored flows, or add ?fanny=0 to the address to view the page with Fanny off. Pause, Step, and Stop work while a flow is running; Stop ends the whole batch. When the batch finishes, the HUD shows a Finished summary. Close hides it.</p>
     </section>`;
 
 function demoHtmlPlugin(): Plugin {

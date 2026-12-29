@@ -123,7 +123,7 @@ describe('exportToPlaywright', () => {
               id: 'flutter',
               name: 'Flutter tap',
               action: 'ui.tap',
-              params: { key: 'save' },
+              params: { type: 'AppButton' },
             },
           ],
         },
@@ -141,7 +141,7 @@ describe('exportToPlaywright', () => {
       '// TODO: Shot: ui.screenshot is not translated to Playwright',
     );
     expect(source).toContain(
-      '// TODO: Flutter tap: finder "key" is not available in Playwright export',
+      '// TODO: Flutter tap: finder "type" is not available in Playwright export',
     );
     expect(source).not.toContain('getByText("reader@example.com")');
   });

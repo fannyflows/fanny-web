@@ -59,7 +59,7 @@ function locatorExpr(
   const selector = selectorOf(step);
   if (selector) return `page.locator(${quote(selector)})`;
 
-  const identifier = step.params.identifier;
+  const identifier = step.params.identifier ?? step.params.key;
   const label = step.params.label;
   const text = step.params.text;
   const parts: string[] = [];

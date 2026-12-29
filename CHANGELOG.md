@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Example: Field desk web port of the Flutter example, with the same screens,
+  `data-testid` identifiers, credentials, dark mode, and Follow pace. The 22
+  Flutter flow catalogs are vendored unchanged; `npm run sync:field-desk-flows`
+  refreshes them. Flutter widget-type finders report `unsupported`.
+- DOM driver: `key` and `withinKey` match `data-testid`, `icon` matches
+  `data-icon`, and `ui.selectOption`, `ui.confirmDialog`, `ui.drag`,
+  `ui.assertAbove`, and `ui.auditScreen` run on the page
+- Docs: [doc/example.md](./doc/example.md), [doc/dom.md](./doc/dom.md),
+  [doc/web-mapping.md](./doc/web-mapping.md), [README.md](./README.md)
 - HUD: keep the bar anchored at the bottom (safe-area inset) when the steps
   or Tools panel opens; the panel grows upward, clamps to the visible
   viewport, and scrolls internally
