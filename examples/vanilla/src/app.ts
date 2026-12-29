@@ -108,9 +108,27 @@ export function resolveL10n(key: string): string | undefined {
   return lookup(state.locale, key);
 }
 
+/**
+ * Immediate "Starting demo…" feedback while Fanny mounts after a first tap.
+ * Matches Flutter `DemoLaunchFeedback`: idempotent show, single pill, hide
+ * when the HUD is active (and on stop / finish / error / navigation).
+ */
 export function setLaunchBusy(busy: boolean): void {
+  if (launchBusy === busy) return;
   launchBusy = busy;
   notify();
+}
+
+export function showLaunchBusy(): void {
+  setLaunchBusy(true);
+}
+
+export function hideLaunchBusy(): void {
+  setLaunchBusy(false);
+}
+
+export function isLaunchBusy(): boolean {
+  return launchBusy;
 }
 
 function wideNav(): boolean {
@@ -213,18 +231,21 @@ async function loadJob(job: Job): Promise<void> {
 }
 
 function openJob(job: Job): void {
+  hideLaunchBusy();
   history.pushState({ route: 'job', jobId: job.id }, '');
   state.route = { name: 'job', jobId: job.id };
   void loadJob(job);
 }
 
 function openSite(): void {
+  hideLaunchBusy();
   history.pushState({ route: 'site' }, '');
   state.route = { name: 'site' };
   notify();
 }
 
 function goShell(): void {
+  hideLaunchBusy();
   state.route = state.signedIn ? { name: 'shell' } : { name: 'login' };
   notify();
 }
@@ -985,34 +1006,42 @@ function bind(): void {
     notify();
   });
   $('demoStartWatch')?.addEventListener('click', () => {
-    launchBusy = true;
+    showLaunchBusy();
     state.demoAvailable = false;
     notify();
     watchHandler?.();
   });
   $('demoStartAllFlows')?.addEventListener('click', () => {
+    hideLaunchBusy();
     state.demoAvailable = false;
     notify();
     runnerHandler?.();
   });
   $('demoStartBreak')?.addEventListener('click', () => {
+    hideLaunchBusy();
     state.demoAvailable = false;
     state.breakOpen = true;
     notify();
   });
   $('breakTheAppButton')?.addEventListener('click', () => {
+    hideLaunchBusy();
     state.breakOpen = true;
     notify();
   });
-  $('flowsButton')?.addEventListener('click', () => runnerHandler?.());
+  $('flowsButton')?.addEventListener('click', () => {
+    hideLaunchBusy();
+    runnerHandler?.();
+  });
   rootEl
     .querySelector('[data-close-break]')
     ?.addEventListener('click', (event) => {
       if (event.target !== event.currentTarget) return;
+      hideLaunchBusy();
       state.breakOpen = false;
       notify();
     });
   $('breakLabReset')?.addEventListener('click', () => {
+    hideLaunchBusy();
     state.labBrokenLayout = false;
     state.labFlakySync = false;
     state.labOffline = false;
@@ -1025,6 +1054,8 @@ function bind(): void {
     flag: 'broken' | 'flaky' | 'offline',
   ) => {
     $(key)?.addEventListener('click', () => {
+      // Flutter `launchBreakAppFault` shows the pill until the HUD mounts.
+      showLaunchBusy();
       if (flag === 'broken') state.labBrokenLayout = true;
       if (flag === 'flaky') state.labFlakySync = true;
       if (flag === 'offline') state.labOffline = true;
@@ -1040,6 +1071,7 @@ function bind(): void {
   for (const item of NAV) {
     for (const el of rootEl.querySelectorAll(`[data-testid="${item.key}"]`)) {
       el.addEventListener('click', () => {
+        hideLaunchBusy();
         state.tab = item.tab;
         notify();
       });
@@ -1168,7 +1200,10 @@ function bind(): void {
       refreshHostCatalog().then(() => notify()),
     );
   });
-  $('signOutButton')?.addEventListener('click', () => resetBoard());
+  $('signOutButton')?.addEventListener('click', () => {
+    hideLaunchBusy();
+    resetBoard();
+  });
 
   for (const day of rootEl.querySelectorAll<HTMLElement>('.day')) {
     day.addEventListener('click', () => {

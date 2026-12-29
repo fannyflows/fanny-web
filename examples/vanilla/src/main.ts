@@ -1,10 +1,11 @@
 import { createFlowRunnerPage } from '../../../src/index.js';
 import {
+  hideLaunchBusy,
   mountApp,
   setBreakFlowHandler,
-  setLaunchBusy,
   setRunAllHandler,
   setWatchHandler,
+  showLaunchBusy,
 } from './app.js';
 import {
   fieldDeskCatalog,
@@ -79,15 +80,18 @@ if (isFannyEnabled()) {
       },
     });
     setWatchHandler(() => {
+      showLaunchBusy();
       setExamplePace('follow');
-      void runSampleFlows().finally(() => setLaunchBusy(false));
+      void runSampleFlows().finally(() => hideLaunchBusy());
     });
     setRunAllHandler(() => {
+      hideLaunchBusy();
       void catalogReady.then(() => runnerPage.open());
     });
     setBreakFlowHandler((flowId) => {
+      showLaunchBusy();
       setExamplePace('follow');
-      void runOneFlow(flowId);
+      void runOneFlow(flowId).finally(() => hideLaunchBusy());
     });
     let pace = state.pace;
     subscribe(() => {
