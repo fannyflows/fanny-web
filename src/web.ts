@@ -9,14 +9,15 @@
 export const DEFAULT_TEST_ID_ATTRIBUTE = 'data-testid' as const;
 
 /**
- * Finder param keys that need Flutter widgets / ValueKeys and report
+ * Finder param keys that need Flutter widget types and report
  * `"unsupported"` on web.
+ *
+ * `key`, `withinKey`, and `icon` map onto host attributes (see
+ * {@link WEB_RUNTIME_MAPPING}) so catalogs written against Flutter
+ * ValueKeys can run unchanged.
  */
 export const FLUTTER_ONLY_FINDER_KEYS = [
-  'key',
   'type',
-  'icon',
-  'withinKey',
   'withinType',
   'scopeType',
 ] as const;
@@ -26,7 +27,7 @@ export type FlutterOnlyFinderKey = (typeof FLUTTER_ONLY_FINDER_KEYS)[number];
 /** Host-configurable web finder options. */
 export type WebFinderConfig = {
   /**
-   * Attribute used for `identifier` matches.
+   * Attribute used for `identifier` and Flutter `key` matches.
    * Default: {@link DEFAULT_TEST_ID_ATTRIBUTE} (`data-testid`).
    */
   testIdAttribute: string;
@@ -46,14 +47,18 @@ export const WEB_MAPPED_ACTIONS = {
 /**
  * Documented web behaviour for format 1.0 (for hosts wiring a DOM driver).
  *
- * - `identifier` → attribute named by {@link WebFinderConfig.testIdAttribute}
+ * - `identifier` / `key` → attribute named by {@link WebFinderConfig.testIdAttribute}
+ * - `withinKey` → descendants of that test id
+ * - `icon` → `data-icon`
  * - `extensions.web.selector` → CSS selector; when present, preferred on web
  * - `ui.hideKeyboard` → `blur()` the active element
  * - `ui.back` → `history.back()`
- * - Flutter-only finders → status `"unsupported"`
+ * - Flutter-only finders (`type`, `withinType`, `scopeType`) → status `"unsupported"`
  */
 export const WEB_RUNTIME_MAPPING = {
   identifierAttribute: DEFAULT_TEST_ID_ATTRIBUTE,
+  keyAttribute: DEFAULT_TEST_ID_ATTRIBUTE,
+  iconAttribute: 'data-icon',
   selectorExtensionPath: 'extensions.web.selector',
   hideKeyboard: 'blur active element',
   back: 'history.back()',
