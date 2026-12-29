@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- CI: the Browser flows job caches Playwright browsers, retries a stalled
+  Chromium and WebKit install, and stops the install after 8 minutes
+- Example: Field desk UI and host catalog match Flutter — login spacing,
+  42px text buttons, 34px compact buttons, centered job loader, inbox fill,
+  board dividers, centered empty-done hint, app bar title spacing and
+  ellipsis, inbox line breaks, hover/press/focus, Break sheet motion,
+  playlist icon on Run All, Host catalog injects
+  `smoke` + `host_smoke` with the Host badge, and Settings copy for that
+  switch is the Flutter EN/ES strings
 - Example: the Dashboard nav icon uses the Material Symbols outlined
   `insights` path, so it shows in the bottom bar and the rail
 - Example: the Field desk shell fills the window on iOS Safari, so the bottom
@@ -17,8 +26,8 @@ All notable changes to this project will be documented in this file.
   catalog through the adapter
 - Example: Field desk flows are pinned to demo-flows `v1.0.0`
   (`examples/vanilla/demo_flows.lock`). `npm run sync:field-desk-flows -- --check`
-  fails CI on drift. The Host catalog switch loads the published index and
-  falls back to the vendored copy. `ui.screenshot` captures the page.
+  fails CI on drift. The Host catalog switch injects host `smoke` and
+  `host_smoke` with the Host badge. `ui.screenshot` captures the page.
 - HUD: runner page matches Flutter `FlowRunnerPage` — Fanny light/dark
   palette, 360px master–detail from 700px, category counts, layer and
   status filters, grouped rows, and the Run All dock. Field desk Break

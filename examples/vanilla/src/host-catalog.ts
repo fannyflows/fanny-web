@@ -1,63 +1,88 @@
 import { loadCatalog, type FannyFlow } from '../../../src/index.js';
-
-/** Published Field desk catalog. The vendored copy is the offline fallback. */
-export const HOST_CATALOG_INDEX =
-  'https://fannyflows.dev/flows/field-desk/v1/index.json';
-
-const HOST_CATALOG_BASE = 'https://fannyflows.dev/flows/field-desk/v1';
-
-type IndexEntry = { file: string; sha256: string };
-
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-async function fetchPublishedFlows(): Promise<FannyFlow[]> {
-  const indexResponse = await fetch(HOST_CATALOG_INDEX, {
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!indexResponse.ok) {
-    throw new Error(`HTTP ${indexResponse.status} from ${HOST_CATALOG_INDEX}`);
-  }
-  const index = (await indexResponse.json()) as { flows?: IndexEntry[] };
-  if (!Array.isArray(index.flows) || index.flows.length === 0) {
-    throw new Error('Published catalog index has no flows.');
-  }
-  const loaded = await Promise.all(
-    index.flows.map(async (entry) => {
-      if (!entry?.file || entry.file.includes('/') || !entry.sha256) {
-        throw new Error('Published catalog index entry is incomplete.');
-      }
-      const url = `${HOST_CATALOG_BASE}/${entry.file}`;
-      const response = await fetch(url, {
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
-      const bytes = await response.arrayBuffer();
-      const digest = await sha256Hex(bytes);
-      if (digest !== entry.sha256.toLowerCase()) {
-        throw new Error(`sha256 mismatch for ${entry.file}`);
-      }
-      return loadCatalog(JSON.parse(new TextDecoder().decode(bytes))).catalog
-        .flows;
-    }),
-  );
-  return loaded.flat();
-}
+import { state } from './state.js';
 
 /**
- * Load the host catalog from the published index.
- * Network, HTTP, or checksum failure returns `fallback`.
+ * In-memory host catalog matching Flutter `loadHostCatalog` when
+ * `FANNY_CATALOG_URL` is unset: a short delay, then `smoke` (same id,
+ * Host badge) plus `host_smoke` (host-only).
  */
-export async function loadHostCatalog(
-  fallback: FannyFlow[],
-): Promise<{ flows: FannyFlow[]; source: 'remote' | 'vendored' }> {
-  try {
-    return { flows: await fetchPublishedFlows(), source: 'remote' };
-  } catch {
-    return { flows: fallback, source: 'vendored' };
-  }
+export const HOST_CATALOG_JSON = {
+  flows: [
+    {
+      id: 'smoke',
+      name: 'Smoke · host',
+      layer: 'ui',
+      domain: 'general',
+      tags: ['smoke', 'p0'],
+      description:
+        'Host copy of the asset smoke flow. Same id, so it replaces ' +
+        'the bundled one and shows the Host badge.',
+      steps: [
+        { id: 'reset', name: 'Reset board', action: 'app.resetBoard' },
+        {
+          id: 'sign_in',
+          name: 'Sign in',
+          action: 'ui.runFlow',
+          params: { flowId: 'sign_in' },
+        },
+        {
+          id: 'open_dashboard',
+          name: 'Open Dashboard',
+          action: 'ui.tap',
+          params: { key: 'navDashboard' },
+        },
+        {
+          id: 'read_open',
+          name: 'Read open count',
+          action: 'ui.readText',
+          params: { key: 'metricOpen' },
+          extract: { open: 'text' },
+          expect: [{ path: 'text', notEmpty: true }],
+        },
+        {
+          id: 'stamp',
+          name: 'Stamp the host run',
+          action: 'app.stamp',
+          params: { label: 'host-smoke' },
+          expect: [{ path: 'stamp', contains: 'host-smoke' }],
+        },
+      ],
+    },
+    {
+      id: 'host_smoke',
+      name: 'Host only smoke',
+      layer: 'ui',
+      domain: 'general',
+      tags: ['smoke'],
+      description:
+        'Only exists in the host catalog: counts jobs, then opens Inbox.',
+      steps: [
+        {
+          id: 'metrics',
+          name: 'Read metrics',
+          action: 'app.metrics',
+          expect: [{ path: 'open', min: 1 }],
+        },
+        {
+          id: 'open_inbox',
+          name: 'Open Inbox',
+          action: 'ui.tap',
+          params: { key: 'navInbox' },
+        },
+        {
+          id: 'wait_count',
+          name: 'Wait for the inbox count',
+          action: 'ui.waitFor',
+          params: { key: 'inboxCount', visible: true },
+        },
+      ],
+    },
+  ],
+};
+
+/** Catalog the host owns, handed to the runner when the lab switch is on. */
+export async function loadHostCatalog(): Promise<FannyFlow[] | null> {
+  if (!state.labHostCatalog) return null;
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  return loadCatalog(HOST_CATALOG_JSON).catalog.flows;
 }

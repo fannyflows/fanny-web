@@ -55,6 +55,7 @@ jobs:
   e2e:
     name: Browser flows
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -71,8 +72,29 @@ jobs:
       - name: Install MCP server
         run: npm ci --prefix mcp
 
+      - name: Read Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
       - name: Install Chromium and WebKit
-        run: npx playwright install --with-deps chromium webkit
+        # A healthy install finishes in under a minute. Stop a stalled
+        # apt or browser download and try again instead of hanging the job.
+        timeout-minutes: 8
+        run: |
+          for attempt in 1 2 3; do
+            if timeout --signal=TERM --kill-after=15s 120s npx playwright install --with-deps chromium webkit; then
+              exit 0
+            fi
+            echo "Playwright browser install failed or timed out (attempt ${attempt})"
+            sleep $((attempt * 5))
+          done
+          exit 1
 
       - name: Build Playwright adapter
         run: npm run build:playwright

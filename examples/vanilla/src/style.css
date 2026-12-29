@@ -67,6 +67,8 @@ body {
   font-family: Roboto, system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.3;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #app {
@@ -104,6 +106,10 @@ h3,
   font-weight: 600;
 }
 
+.section-title {
+  margin-bottom: -4px;
+}
+
 .lead,
 .hint,
 .signed,
@@ -116,6 +122,34 @@ small,
 .hint,
 small {
   font-size: 13px;
+}
+
+.lab-intro {
+  line-height: 1.4;
+  margin-bottom: -4px;
+}
+
+.lab-hint {
+  margin-top: -4px;
+}
+
+.hint,
+.lead,
+.job-sub,
+.inbox-copy p,
+.pace-row .subline,
+.fault-copy span,
+.today-date,
+.loader,
+.error,
+.empty p,
+small,
+.metric .hint {
+  letter-spacing: 0.5px;
+}
+
+.hint.lab-hint {
+  letter-spacing: 0.55px;
 }
 
 button,
@@ -146,11 +180,19 @@ button:disabled {
   color: var(--accent-text);
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.3;
+  min-height: 42px;
+}
+
+.btn:has(.ico):not(.compact) {
+  min-height: 44px;
 }
 
 .btn.compact {
   padding: 8px 12px;
   font-size: 12px;
+  min-height: 34px;
+  line-height: 1.3;
 }
 
 .btn.expand {
@@ -165,6 +207,84 @@ button:disabled {
 .btn.ghost {
   background: transparent;
   color: var(--accent);
+}
+
+.btn,
+.icon-btn,
+.nav-btn,
+.job-row,
+.day,
+.fault,
+.segmented button,
+.inbox-row,
+.contact {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn:hover:not(:disabled),
+.icon-btn:hover:not(:disabled),
+.nav-btn:hover,
+.job-row:hover,
+.day:hover,
+.fault:hover,
+.segmented button:hover,
+.inbox-row:hover,
+.contact:hover {
+  filter: brightness(1.06);
+}
+
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.nav-btn:active,
+.job-row:active,
+.day:active,
+.fault:active,
+.segmented button:active {
+  filter: brightness(0.96);
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.nav-btn:focus-visible,
+.job-row:focus-visible,
+.day:focus-visible,
+.fault:focus-visible,
+.segmented button:focus-visible,
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rippling::after {
+  content: '';
+  position: absolute;
+  left: var(--ripple-x, 50%);
+  top: var(--ripple-y, 50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 28%, transparent);
+  transform: translate(-50%, -50%) scale(0);
+  animation: ripple 280ms ease-out;
+  pointer-events: none;
+}
+
+@keyframes ripple {
+  to {
+    transform: translate(-50%, -50%) scale(18);
+    opacity: 0;
+  }
+}
+
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+}
+
+.btn.compact .btn-spinner {
+  width: 12px;
+  height: 12px;
 }
 
 .icon-btn {
@@ -188,10 +308,10 @@ button:disabled {
   position: relative;
   display: grid;
   align-content: end;
-  min-height: 48px;
+  min-height: 36px;
   background: var(--elev);
   border-radius: var(--radius-sm);
-  padding: 18px 12px 8px;
+  padding: 14px 12px 4px;
   border: 1.4px solid transparent;
 }
 
@@ -202,22 +322,22 @@ button:disabled {
 .field > span:first-child {
   position: absolute;
   left: 12px;
-  top: 7px;
+  top: 3px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.2;
   pointer-events: none;
 }
 
 .field:has(input:placeholder-shown:not(:focus)) {
   align-content: center;
-  padding-top: 8px;
-  padding-bottom: 8px;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
 .field:has(input:placeholder-shown:not(:focus)) > span:first-child {
   top: 50%;
-  font-size: 15px;
+  font-size: 13px;
   transform: translateY(-50%);
 }
 
@@ -245,6 +365,22 @@ button:disabled {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%23A3A9A1' d='M1 1.5 6 6.5 11 1.5'/></svg>");
   background-repeat: no-repeat;
   background-position: right 2px center;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.field:has(select) {
+  min-height: 64px;
+  align-content: start;
+  padding: 23px 12px 9px;
+}
+
+.field:has(select) > span:first-child {
+  top: -5px;
+  font-size: 10px;
+  line-height: 1.2;
+  transform: none;
 }
 
 .field-suffix {
@@ -264,15 +400,17 @@ button:disabled {
   overflow: auto;
   overscroll-behavior: contain;
   padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: calc(
+    env(safe-area-inset-bottom) + var(--keyboard-inset, 0px)
+  );
 }
 
 .login {
   width: min(400px, 100%);
   padding: 28px 24px 24px;
-  display: grid;
-  gap: 8px;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .login.with-demo {
@@ -281,18 +419,35 @@ button:disabled {
 
 .login h2 {
   font-size: 15px;
-  margin-top: 12px;
+  margin-top: 28px;
 }
 
 .login .lead {
   font-size: 13px;
   line-height: 1.4;
+  margin-top: 6px;
+}
+
+.login .hint {
+  margin-top: 4px;
+}
+
+.login .field {
+  margin-top: 14px;
+}
+
+.login .field + .field {
+  margin-top: 8px;
 }
 
 .error {
   color: var(--warn);
   font-size: 13px;
-  margin-top: 4px;
+  margin-top: 10px;
+}
+
+.login .btn {
+  margin-top: 16px;
 }
 
 .creds,
@@ -304,7 +459,12 @@ button:disabled {
 
 .creds {
   text-align: center;
-  margin-top: 6px;
+  margin-top: 14px;
+}
+
+.today-date {
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .demo-card {
@@ -396,6 +556,7 @@ button:disabled {
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   min-width: 0;
+  padding-bottom: var(--keyboard-inset, 0px);
 }
 
 .shell.detail {
@@ -404,28 +565,36 @@ button:disabled {
 
 .appbar {
   min-height: calc(57px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 12px 0 8px;
+  padding: env(safe-area-inset-top) 8px 0 16px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
   overflow: hidden;
 }
 
 .appbar-actions {
   flex-shrink: 0;
+  gap: 4px;
 }
 
 .appbar-actions .btn {
   white-space: nowrap;
 }
 
+.appbar .btn.compact {
+  padding-left: 13px;
+  padding-right: 13px;
+}
+
 .brand {
+  flex: 1;
   min-width: 0;
   gap: 10px;
 }
 
 .brand strong {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -541,8 +710,23 @@ button:disabled {
   gap: 2px;
   width: 76px;
   max-width: 76px;
+  min-height: 0;
   padding: 6px 10px;
   font-size: 11px;
+  line-height: 1.3;
+}
+
+.bottom .nav-ico {
+  min-width: 20px;
+  min-height: 20px;
+  /* Room for the badge, which Flutter paints outside the 20px icon. */
+  padding: 4px 6px;
+  margin: -4px -6px;
+}
+
+.bottom .nav-badge {
+  right: 0;
+  top: 0;
 }
 
 .nav-btn.active {
@@ -585,6 +769,16 @@ button:disabled {
   min-height: 0;
 }
 
+.shell.detail .shell-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.shell.detail .shell-main > .page {
+  flex: 1;
+  min-height: 0;
+}
+
 .page {
   padding: 12px 16px 16px;
   display: grid;
@@ -602,6 +796,13 @@ button:disabled {
   gap: 8px;
 }
 
+@media (max-width: 519px) {
+  .metrics {
+    /* Last stacked tile keeps Flutter's 8px inset, then the page gap. */
+    margin-bottom: 8px;
+  }
+}
+
 @media (min-width: 520px) {
   .metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -610,6 +811,13 @@ button:disabled {
 
 .card,
 .metric {
+  background: var(--elev);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.card {
   background: var(--elev);
   border-radius: var(--radius);
   padding: 14px;
@@ -650,9 +858,11 @@ button:disabled {
   overflow: hidden;
 }
 
-.shell.detail .shell-main:has(.site-page) {
+.shell.detail .shell-main:has(.site-page),
+.shell-main:has(.inbox-page) {
   display: flex;
   flex-direction: column;
+  height: 100%;
 }
 
 .site-page {
@@ -673,6 +883,23 @@ button:disabled {
   align-content: center;
 }
 
+.inbox-page {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+}
+
+.inbox-page .list {
+  min-height: 0;
+  overflow: auto;
+}
+
+.inbox-page .empty {
+  min-height: 100%;
+  align-content: center;
+}
+
 .job-row {
   width: 100%;
   display: grid;
@@ -688,6 +915,18 @@ button:disabled {
 
 .job-row:last-child {
   border-bottom: 0;
+}
+
+.lane-list .job-row {
+  border-bottom: 0;
+  background-image: linear-gradient(var(--line), var(--line));
+  background-size: calc(100% - 28px) 1px;
+  background-position: 14px 100%;
+  background-repeat: no-repeat;
+}
+
+.lane-list .job-row:last-child {
+  background-image: none;
 }
 
 .job-top,
@@ -808,10 +1047,15 @@ button:disabled {
 .search-row .field {
   flex: 1;
   min-width: 0;
+  min-height: 40px;
+  height: 40px;
 }
 
-.search-row .btn {
-  align-self: stretch;
+.search-row .btn,
+.search-row .btn:has(.ico):not(.compact) {
+  align-self: center;
+  min-height: 42px;
+  height: 42px;
 }
 
 .board-body {
@@ -826,11 +1070,12 @@ button:disabled {
   flex: 1;
   min-height: 0;
   display: grid;
-  gap: 8px;
+  gap: 12px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .lanes.stacked {
+  gap: 8px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
 }
@@ -891,12 +1136,21 @@ button:disabled {
   opacity: 0.35;
 }
 
-.board .form {
+.board .form,
+.card.form {
   display: grid;
   gap: 8px;
   align-content: start;
   align-self: stretch;
   width: 100%;
+}
+
+.card.form > .btn.expand {
+  margin-top: 4px;
+}
+
+.card.form > .card-title {
+  margin-bottom: 0;
 }
 
 @media (min-width: 780px) {
@@ -917,13 +1171,21 @@ button:disabled {
   }
 }
 
+.board .form [data-testid='nothingDone'] {
+  text-align: center;
+}
+
 .done-line {
+  justify-self: center;
+  width: fit-content;
+  max-width: 100%;
   background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success);
   font-weight: 600;
   font-size: 13px;
   border-radius: var(--radius-sm);
   padding: 10px 12px;
+  text-align: center;
 }
 
 .day-strip,
@@ -935,15 +1197,21 @@ button:disabled {
   min-width: 0;
 }
 
+.day-strip {
+  height: 78px;
+}
+
 .day {
   flex: 0 0 104px;
   width: 104px;
+  height: 78px;
   background: var(--elev);
   color: var(--text);
   border: 0;
   border-radius: var(--radius-sm);
   padding: 10px;
   display: grid;
+  align-content: center;
   gap: 4px;
   text-align: left;
 }
@@ -1055,7 +1323,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 14px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1083,6 +1351,13 @@ button:disabled {
 .inbox-row {
   touch-action: pan-y;
   background: var(--elev);
+  padding: 12px 14px;
+  /* Flutter keeps the 12px gap after the icon only. */
+  gap: 0;
+}
+
+.inbox-row > .ico {
+  margin-right: 12px;
 }
 
 .inbox-copy strong {
@@ -1093,6 +1368,8 @@ button:disabled {
 .inbox-copy p {
   font-size: 13px;
   color: var(--muted);
+  /* "due" is 263.5px and "approved by" is 264px; Flutter wraps only the latter. */
+  padding-right: 0.5px;
 }
 
 .avatar {
@@ -1132,20 +1409,22 @@ button:disabled {
   justify-content: space-between;
   gap: 16px;
   align-items: center;
-  padding: 12px 14px;
+  padding: 8px 16px;
+  min-height: 56px;
 }
 
 .switch-row small {
   display: block;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .switch {
   appearance: none;
-  width: 42px;
-  height: 24px;
+  width: 52px;
+  height: 32px;
   border-radius: 999px;
-  background: var(--line);
+  background: var(--elev);
+  box-shadow: inset 0 0 0 2px var(--line);
   position: relative;
   flex: none;
   cursor: pointer;
@@ -1154,20 +1433,29 @@ button:disabled {
 .switch::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
+  top: 8px;
+  left: 8px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--line);
 }
 
 .switch:checked {
   background: var(--accent);
+  box-shadow: none;
 }
 
 .switch:checked::after {
-  left: 21px;
+  top: 4px;
+  left: 24px;
+  width: 24px;
+  height: 24px;
+  background: var(--accent-text);
+}
+
+.settings-card .switch {
+  margin-right: 12px;
 }
 
 .pace-row {
@@ -1175,7 +1463,8 @@ button:disabled {
   justify-content: space-between;
   gap: 12px;
   align-items: center;
-  padding: 12px 14px;
+  padding: 8px 16px;
+  min-height: 56px;
 }
 
 .pace-row .subline {
@@ -1226,6 +1515,7 @@ button:disabled {
   background: rgb(0 0 0 / 0.45);
   display: grid;
   z-index: 8;
+  animation: fade-in 150ms ease-out;
 }
 
 .sheet-backdrop.sheet-mode {
@@ -1244,33 +1534,83 @@ button:disabled {
   border: 1px solid var(--line);
   padding: 8px 20px 16px;
   display: grid;
-  gap: 8px;
+  gap: 0;
+}
+
+.sheet h2 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sheet .hint {
+  margin-top: 4px;
+  margin-bottom: 12px;
+  line-height: 1.35;
+}
+
+.sheet .fault + .fault {
+  margin-top: 8px;
 }
 
 .sheet-mode .sheet {
   max-width: none;
+  border: 0;
   border-radius: 16px 16px 0 0;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  padding: 0 20px calc(16px + env(safe-area-inset-bottom));
+  animation: sheet-up 250ms cubic-bezier(0, 0, 0.2, 1);
 }
 
 .dialog-mode .sheet {
   border-radius: var(--radius);
-  padding-top: 16px;
+  animation: dialog-in 150ms ease-out;
+}
+
+.dialog-mode .break-sheet {
+  padding: 8px 20px 16px;
+}
+
+.confirm-dialog {
+  padding: 18px 20px 14px;
+}
+
+.confirm-dialog p {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.confirm-dialog .row {
+  margin-top: 18px;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .drag-handle {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+}
+
+.sheet-mode .sheet > h2 {
+  margin-top: 8px;
+}
+
+.drag-handle::after {
+  content: '';
   width: 32px;
   height: 4px;
   border-radius: 999px;
   background: var(--muted);
   opacity: 0.45;
-  margin: 4px auto 8px;
 }
 
 .fault {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0;
   width: 100%;
   text-align: left;
   border: 0;
@@ -1283,6 +1623,7 @@ button:disabled {
 .fault-ico {
   width: 34px;
   height: 34px;
+  margin-right: 12px;
   border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
@@ -1298,6 +1639,8 @@ button:disabled {
 .fault-copy strong {
   display: block;
   font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .fault-copy span {
@@ -1305,6 +1648,7 @@ button:disabled {
   margin-top: 2px;
   color: var(--muted);
   font-size: 13px;
+  line-height: 1.3;
 }
 
 .break-footer {
@@ -1322,13 +1666,42 @@ button:disabled {
   font-weight: 600;
 }
 
-.loader {
-  min-height: 40vh;
-  display: grid;
-  place-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 13px;
+.loader,
+.job-error {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.job-error .empty {
+  padding: 24px;
+  gap: 0;
+}
+
+.job-error .empty strong {
+  margin-top: 8px;
+}
+
+.job-error .empty p {
+  margin: 4px 0 0;
+}
+
+.job-error [data-testid='jobError'] {
+  margin: 12px 0 0;
+  max-width: 100%;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.job-error .btn {
+  margin-top: 12px;
 }
 
 .spinner {
@@ -1347,15 +1720,46 @@ button:disabled {
 }
 
 .slide-in {
-  animation: slide-in 180ms ease-out;
+  animation: slide-in 300ms ease-out;
 }
 
 @keyframes slide-in {
   from {
-    opacity: 0.35;
+    opacity: 0;
+    transform: translateX(12px);
   }
   to {
     opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
