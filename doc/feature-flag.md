@@ -1,8 +1,9 @@
 # Feature flag
 
-Fanny is a development and QA tool. Ship it only when a **development** or
-**feature flag** is on so production end users never see the runner, HUD, or
-any Fanny chrome.
+Fanny is a development and QA tool. The package includes a flow runner, a
+DOM driver, and a HUD. Ship them only when a **development** or **feature
+flag** is on so production end users never see the runner, HUD, or any Fanny
+chrome.
 
 Recommended pattern:
 
@@ -13,4 +14,5 @@ Recommended pattern:
    regular users can flip.
 
 Pass `enabled: true` to `createRunner` / `createFannyWeb` only when that
-flag is on.
+flag is on. The [example app](./example.md) uses `?fanny=1` for local work;
+keep that kind of switch out of production.

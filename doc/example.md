@@ -21,7 +21,7 @@ Sample catalog: `examples/vanilla/flows/catalog.json` (format 1.0).
 | `soft-fail-and-cleanup` | `continueOnFail`, `alwaysRun`                               |
 
 With the flag on, the page exposes `window.fannyExample.runAll()` and a
-**Run sample flows** button.
+**Run sample flows** button. The HUD appears while those flows run.
 
 ## Browser check
 
