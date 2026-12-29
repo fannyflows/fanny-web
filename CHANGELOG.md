@@ -9,6 +9,11 @@ All notable changes to this project will be documented in this file.
   `alwaysRun` still evaluates `require`, and fractional `timeoutSeconds`
   values are accepted. DOM swipe scrolls a container whose scrollability is
   set with the `overflow` shorthand
+- HUD: `createHud` overlay in a Shadow DOM root with flow name, step status,
+  result list, target highlight, and pause / step / stop
+- Docs: [doc/hud.md](./doc/hud.md)
+- Docs: install from git while the package is unpublished; README and notes
+  describe the runner, DOM driver, and example app
 - Example app under `examples/vanilla/` with a format 1.0 catalog, `?fanny=1`
   gate, and Playwright Chromium checks for the sample flows
 - Docs: [doc/example.md](./doc/example.md)

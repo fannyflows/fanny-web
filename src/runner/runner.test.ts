@@ -361,8 +361,12 @@ describe('createRunner', () => {
     const runner = createRunner({
       enabled: true,
       hooks: {
-        onStepStart: (e) => starts.push(e.step.id),
-        onStepEnd: (e) => ends.push(e.result.outcome),
+        onStepStart: (e) => {
+          starts.push(e.step.id);
+        },
+        onStepEnd: (e) => {
+          ends.push(e.result.outcome);
+        },
         onFlowEnd: () => {
           flowEnded = true;
         },

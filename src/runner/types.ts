@@ -86,9 +86,9 @@ export type FlowEndEvent = {
 };
 
 export type RunnerHooks = {
-  onStepStart?: (event: StepStartEvent) => void;
-  onStepEnd?: (event: StepEndEvent) => void;
-  onFlowEnd?: (event: FlowEndEvent) => void;
+  onStepStart?: (event: StepStartEvent) => void | Promise<void>;
+  onStepEnd?: (event: StepEndEvent) => void | Promise<void>;
+  onFlowEnd?: (event: FlowEndEvent) => void | Promise<void>;
 };
 
 export type CreateRunnerOptions = {
