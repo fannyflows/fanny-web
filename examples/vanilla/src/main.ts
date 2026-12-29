@@ -59,6 +59,10 @@ if (isFannyEnabled()) {
           excludeFromRunAll: flow.excludeFromRunAll,
           hidden: flow.hidden,
           host: flow.id === 'host_smoke' || flow.name.includes('host'),
+          steps: flow.steps.map((step) => ({
+            name: step.name,
+            group: step.group,
+          })),
         })),
       onRun: (ids) => {
         void runFlowIds(ids);
