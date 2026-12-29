@@ -179,6 +179,31 @@ describe('loadCatalog / validateCatalog', () => {
     expect(loaded.catalog.flows[0]!.steps[0]!.when?.timeoutSeconds).toBe(0.2);
   });
 
+  it('accepts fractional step and finder timeoutSeconds', () => {
+    const catalog = {
+      fannyFlow: '1.0',
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'wait',
+              name: 'Wait',
+              action: 'ui.waitFor',
+              timeoutSeconds: 0.2,
+              params: { text: 'Ready', timeoutSeconds: 0.2 },
+            },
+          ],
+        },
+      ],
+    };
+    expect(validateCatalog(catalog)).toEqual([]);
+    const loaded = loadCatalog(catalog);
+    expect(loaded.catalog.flows[0]!.steps[0]!.timeoutSeconds).toBe(0.2);
+    expect(loaded.catalog.flows[0]!.steps[0]!.params?.timeoutSeconds).toBe(0.2);
+  });
+
   it('rejects unknown top-level keys', () => {
     const issues = validateCatalog({
       fannyFlow: '1.0',
