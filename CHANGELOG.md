@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
   read-only; `--allow-mutations` enables writes. App text is framed as
   untrusted data. `fanny_shot` uses the host `captureScreenshot` hook or
   reports unsupported
+- Packaging: published `fanny-web` ships `fanny-web/mcp-bridge` only — no
+  `bin`, no `mcp/` server files, no MCP runtime deps. Private `mcp/` package
+  owns `fanny-web-mcp` and its Node dependencies; run from the repo with
+  `npm run mcp` until that package is published. CI `npm run check:pack`
+  asserts the split
 - Docs: [doc/mcp.md](./doc/mcp.md), [README.md](./README.md)
 - Example: Field desk web port of the Flutter example, with the same screens,
   `data-testid` identifiers, credentials, dark mode, and Follow pace. The 22

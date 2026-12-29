@@ -36,9 +36,6 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "bin": {
-    "fanny-web-mcp": "./mcp/dist/cli.js"
-  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -53,8 +50,6 @@
   },
   "files": [
     "dist",
-    "mcp/dist",
-    "mcp/package.json",
     "schema",
     "LICENSE",
     "README.md",
@@ -69,6 +64,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:schema": "node scripts/check-schema-sync.mjs",
+    "check:pack": "node scripts/check-pack.mjs",
     "sync:field-desk-flows": "node scripts/sync-field-desk-flows.mjs",
     "example:dev": "vite --config examples/vanilla/vite.config.ts",
     "build:demo": "vite build --config examples/vanilla/vite.config.ts --mode demo",

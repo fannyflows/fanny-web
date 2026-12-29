@@ -43,6 +43,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Pack boundaries
+        run: npm run check:pack
+
       - name: Example typecheck
         run: npm run example:typecheck
 

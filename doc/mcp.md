@@ -13,9 +13,24 @@ Flutter; the page talks to Fanny Web over a loopback WebSocket.
 | `fanny-web/mcp-bridge`   | Tree-shakeable in-page client; load only behind a flag   |
 | Field desk example       | Connects when `?fannyMcp=` and `?fannyMcpToken=` are set |
 
-MCP server dependencies (`@modelcontextprotocol/sdk`, `ws`) stay in `mcp/`.
-They never enter the browser bundle. Do not import `fanny-web/mcp-bridge` in
-production user builds.
+MCP server dependencies (`@modelcontextprotocol/sdk`, `ws`, `zod`) live only
+in `mcp/`. They never enter the browser bundle or the published `fanny-web`
+package. Do not import `fanny-web/mcp-bridge` in production user builds.
+
+## Install
+
+`fanny-web-mcp` is not on npm yet. Run it from a clone of this repository:
+
+```sh
+npm ci
+npm ci --prefix mcp
+npm run build
+npm run mcp -- --allow-mutations --bridge-uri-file=.fanny-mcp-uri
+# same as: node mcp/dist/cli.js --allow-mutations --bridge-uri-file=.fanny-mcp-uri
+```
+
+The published `fanny-web` package includes the in-page `fanny-web/mcp-bridge`
+entry only. It does not ship the Node MCP server binary or its dependencies.
 
 ## Quick start on Field desk
 
@@ -23,7 +38,7 @@ production user builds.
 # Terminal 1 — MCP server (writes the bridge URI)
 npm ci --prefix mcp
 npm run build --prefix mcp
-node mcp/dist/cli.js --allow-mutations --bridge-uri-file=.fanny-mcp-uri
+npm run mcp -- --allow-mutations --bridge-uri-file=.fanny-mcp-uri
 
 # Terminal 2 — Field desk with the URI from the file
 URI=$(cat .fanny-mcp-uri)
