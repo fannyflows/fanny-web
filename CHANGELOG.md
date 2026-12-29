@@ -5,9 +5,10 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - HUD: Flutter visual parity — overlay opacity 0.62, highlight `#2563EB`,
-  grip + 44px bar, steps panel with pending/running/done rows, Tools with
-  Follow / Fast / Demo, Follow live caption, Demo narration and tap cue;
-  Finished summary still matches Flutter’s passed/cancelled wording
+  bottom-docked 44px bar with Material icons, single-line name · step
+  counter, steps panel with pending/running/done rows, Tools with Follow /
+  Fast / Demo, Follow live caption, Demo narration and tap cue; Finished
+  summary still matches Flutter’s passed/cancelled wording
 - Docs: [doc/hud.md](./doc/hud.md), [README.md](./README.md)
 - Pace: `pace: 'fast' | 'follow' | 'demo'` (Flutter `UiFlowPace`) with the
   same lead-in, fade, scroll, dwell, and typing timings; HUD Follow / Fast /

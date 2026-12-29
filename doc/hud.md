@@ -76,10 +76,11 @@ overall status (`Passed (N steps)` when clean), and one line per flow with
 its status and step counts. Close hides the HUD. On narrow viewports the
 summary starts collapsed behind Details.
 
-The controls are native buttons with large tap targets. They respond to
-pointer and click input, including touch on iOS Safari, and can be reached
-with the keyboard. On narrow viewports the HUD docks at the top with
-safe-area insets and adds top padding on the page so content is not covered.
+The controls are native buttons with Material-style icon glyphs matching
+Flutter. They respond to pointer and click input, including touch on iOS
+Safari, and can be reached with the keyboard. The HUD docks at the bottom
+(above the safe area) on every width and adds bottom padding on the page so
+content is not covered.
 
 ## Recorder
 

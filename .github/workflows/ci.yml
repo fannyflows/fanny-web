@@ -66,9 +66,16 @@ jobs:
         run: npm run test:e2e
 
       - name: HUD Flutter parity screenshots
+        # Bounded: skip Flutter side with a warning if fannyflows.dev is down;
+        # do not hang the Browser flows job on an external demo.
+        timeout-minutes: 4
+        continue-on-error: true
         run: npm run hud:parity-shots
         env:
           HUD_PARITY_OUT: artifacts/hud-parity
+          HUD_PARITY_TOTAL_MS: '180000'
+          HUD_PARITY_GOTO_MS: '25000'
+          HUD_PARITY_PROBE_MS: '12000'
 
       - name: Upload HUD parity screenshots
         uses: actions/upload-artifact@v4

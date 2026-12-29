@@ -17,13 +17,27 @@ import type {
   StepRunResult,
 } from '../runner/types.js';
 import type { FannyFlow, FannyStep } from '../types.js';
+import {
+  iconCheck,
+  iconCircle,
+  iconClose,
+  iconExpandLess,
+  iconExpandMore,
+  iconPause,
+  iconPlay,
+  iconStep,
+  iconStop,
+  iconTune,
+  setIcon,
+} from './icons.js';
 import { createHudRecorder, type HudRecorder } from './recorder.js';
 import { HudColors, HudMetrics, HUD_OPACITY } from './theme.js';
 
 const HOST_ATTR = 'data-fanny-hud';
 const NARRATION_ATTR = 'data-fanny-narration';
 const NARROW_QUERY = '(max-width: 480px)';
-const PAGE_INSET_PROP = 'padding-top';
+/** Reserve space under the page so a bottom-docked HUD does not cover content. */
+const PAGE_INSET_PROP = 'padding-bottom';
 const OVERLAY_BG = (() => {
   const hex = HudColors.overlaySurface.replace('#', '');
   const r = Number.parseInt(hex.slice(0, 2), 16);
@@ -146,7 +160,6 @@ export function createHud(options: CreateHudOptions): FannyHud {
   let currentFlow: FannyFlow | undefined;
   let currentStepLabel = '';
   let liveCaptionText = '';
-  let flowsStarted = 0;
   let dragOrigin: { left: number; top: number } | undefined;
 
   const setNarration = (text: string | null): void => {
@@ -196,10 +209,15 @@ export function createHud(options: CreateHudOptions): FannyHud {
       ui.badge.textContent =
         flowSummaries.length === 1 ? '1 flow' : `${flowSummaries.length} flows`;
       ui.badge.hidden = false;
+      ui.progressText.textContent = '';
+      ui.progressText.hidden = true;
       ui.detail.textContent = finishedLabel();
+      ui.detail.hidden = false;
       ui.status.textContent = batchStatus(flowSummaries);
-      ui.statusIcon.textContent =
-        batchStatus(flowSummaries) === 'pass' ? '✓' : '✕';
+      setIcon(
+        ui.statusIcon,
+        batchStatus(flowSummaries) === 'pass' ? iconCheck : iconClose,
+      );
       ui.results.replaceChildren(
         ...flowSummaries.map((summary) => summaryRow(doc, summary)),
       );
@@ -215,28 +233,29 @@ export function createHud(options: CreateHudOptions): FannyHud {
         currentStepTotal > 0
           ? `${Math.min(currentStepIndex + 1, currentStepTotal)}/${currentStepTotal}`
           : '';
-      // Flutter shows a batch badge (n/total). Web has no batch total API yet,
-      // so show an ordinal only when more than one flow has started.
-      if (flowsStarted > 1) {
-        ui.badge.textContent = `${flowsStarted}`;
-        ui.badge.hidden = false;
-      } else {
-        ui.badge.hidden = true;
-      }
+      // Flutter batch badge needs n/total; without a batch API, keep the
+      // step counter in the title line so the name is not crushed.
+      ui.badge.hidden = true;
+      // Single ellipsis line: name · N/M · detail (Flutter `_HudLiveStatus`).
+      ui.progressText.textContent = progress ? ` · ${progress}` : '';
+      ui.progressText.hidden = !progress;
       const stepLabel = currentStepLabel || action;
-      const core = paused
-        ? 'Paused'
-        : progress
-          ? `${progress} · ${stepLabel}`
-          : stepLabel !== '—'
-            ? stepLabel
-            : statusLabel();
-      ui.detail.textContent =
-        !paused && currentPace === 'fast' && running && core !== 'Paused'
-          ? `Fast · ${core}`
-          : core;
+      let detail = '';
+      if (paused) detail = 'Paused';
+      else if (stepLabel && stepLabel !== '—') detail = stepLabel;
+      if (!paused && currentPace === 'fast' && running && detail) {
+        detail = `Fast · ${detail}`;
+      }
+      // On narrow bars Flutter drops the trailing detail to avoid double truncation.
+      if (detail && !narrow) {
+        ui.detail.textContent = ` · ${detail}`;
+        ui.detail.hidden = false;
+      } else {
+        ui.detail.textContent = '';
+        ui.detail.hidden = true;
+      }
       ui.status.textContent = statusLabel();
-      ui.statusIcon.textContent = running ? '●' : '—';
+      setIcon(ui.statusIcon, iconCircle);
       ui.results.replaceChildren(
         ...stepListRows(doc, currentFlow, results, currentStepIndex, running),
       );
@@ -250,32 +269,38 @@ export function createHud(options: CreateHudOptions): FannyHud {
       }
     }
 
-    ui.chevron.textContent = expanded ? '▾' : '▴';
+    setIcon(ui.chevron, expanded ? iconExpandMore : iconExpandLess);
     ui.chevron.setAttribute(
       'aria-label',
       expanded ? 'Collapse list' : 'Expand list',
     );
     ui.toolsPanel.hidden = !toolsOpen || !showPace;
-    ui.tools.hidden = !showPace;
     ui.tools.setAttribute('aria-pressed', toolsOpen ? 'true' : 'false');
     ui.tools.classList.toggle('active', toolsOpen);
+    setIcon(ui.tools, iconTune);
 
     ui.pause.disabled = !running;
     ui.pause.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
     ui.pause.title = paused ? 'Resume' : 'Pause';
-    ui.pause.textContent = paused ? '▶' : '⏸';
+    setIcon(ui.pause, paused ? iconPlay : iconPause);
     ui.pause.hidden = showingSummary;
     ui.step.disabled = !running;
     ui.step.hidden = showingSummary;
+    setIcon(ui.step, iconStep);
     ui.stop.disabled = !running;
     ui.stop.hidden = showingSummary;
+    setIcon(ui.stop, iconStop);
     // Finished chrome: hide Tools / chevron on narrow so Close stays on-screen.
     ui.tools.hidden = showingSummary || !showPace;
     ui.chevron.hidden = showingSummary && narrow;
-    ui.close.hidden = running;
-    ui.close.disabled = running;
+    ui.close.hidden = !showingSummary;
+    ui.close.disabled = !showingSummary;
     ui.close.classList.toggle('text-btn', showingSummary && narrow);
-    ui.close.textContent = showingSummary && narrow ? 'Close' : '✕';
+    if (showingSummary && narrow) {
+      ui.close.textContent = 'Close';
+    } else {
+      setIcon(ui.close, iconClose);
+    }
 
     const progressValue =
       currentStepTotal > 0
@@ -318,6 +343,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
     if (ui.details) {
       ui.details.hidden = !(showingSummary && narrow);
       ui.details.textContent = expanded ? 'Hide' : 'Details';
+      if (ui.details.hidden) ui.details.removeAttribute('aria-label');
     }
     placeHighlight();
     syncPageInset();
@@ -384,7 +410,6 @@ export function createHud(options: CreateHudOptions): FannyHud {
       if (event.index === 0 && event.attempt === 0) {
         results = [];
         currentFlow = event.flow;
-        flowsStarted += 1;
       }
       ui.flow.dataset.name = event.flow.name;
       ui.action.dataset.value = event.step.action;
@@ -503,14 +528,8 @@ export function createHud(options: CreateHudOptions): FannyHud {
     }
     render();
   });
-  bindPress(ui.chevron, () => {
-    expanded = !expanded;
-    if (expanded) {
-      toolsOpen = false;
-      collapsedByPause = false;
-    }
-    render();
-  });
+  // Chevron lives inside the status hit (Flutter `_HudLiveStatus`); the hit
+  // toggles expand — no separate chevron control.
   bindPress(ui.statusHit, () => {
     expanded = !expanded;
     if (expanded) {
@@ -667,7 +686,6 @@ export function createHud(options: CreateHudOptions): FannyHud {
       flowSummaries = [];
       currentFlow = undefined;
       currentStepLabel = '';
-      flowsStarted = 0;
       expanded = !isNarrow(doc);
       running = true;
       host.hidden = false;
@@ -688,7 +706,6 @@ export function createHud(options: CreateHudOptions): FannyHud {
           results = [];
           flowSummaries = [];
           currentFlow = undefined;
-          flowsStarted = 0;
           value = await work(controller.signal);
           if (controller.signal.aborted) break;
         } while (demoLoop && currentPace === 'demo');
@@ -1083,6 +1100,9 @@ function applyHostChrome(
   host.style.setProperty('z-index', '2147483646', 'important');
   host.style.setProperty('display', visible ? 'block' : 'none', 'important');
   host.style.setProperty('pointer-events', 'auto', 'important');
+  // Flutter docks the chip at the bottom (above the safe area) on every
+  // width; narrow screens reserve page padding-bottom instead of flipping
+  // to a top dock.
   if (origin) {
     host.style.setProperty('top', `${origin.top}px`, 'important');
     host.style.setProperty('left', `${origin.left}px`, 'important');
@@ -1097,33 +1117,28 @@ function applyHostChrome(
     );
     return;
   }
+  host.style.setProperty('top', 'auto', 'important');
   if (narrow) {
-    host.style.setProperty(
-      'top',
-      'max(8px, env(safe-area-inset-top, 0px))',
-      'important',
-    );
     host.style.setProperty('left', '8px', 'important');
     host.style.setProperty('right', '8px', 'important');
-    host.style.setProperty('bottom', 'auto', 'important');
     host.style.setProperty('width', 'auto', 'important');
   } else {
-    host.style.setProperty('top', 'auto', 'important');
     host.style.setProperty('left', 'auto', 'important');
     host.style.setProperty('right', '16px', 'important');
-    host.style.setProperty(
-      'bottom',
-      'max(16px, env(safe-area-inset-bottom, 0px))',
-      'important',
-    );
     host.style.setProperty('width', 'auto', 'important');
   }
+  host.style.setProperty(
+    'bottom',
+    'max(16px, env(safe-area-inset-bottom, 0px))',
+    'important',
+  );
 }
 
 function styleSheet(doc: Document): HTMLStyleElement {
   const style = doc.createElement('style');
   style.textContent = `
     :host { all: initial; }
+    [hidden] { display: none !important; }
     .shell {
       box-sizing: border-box;
       width: ${HudMetrics.cardWidthWide}px;
@@ -1192,7 +1207,7 @@ function styleSheet(doc: Document): HTMLStyleElement {
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 0 6px 0 6px;
+      padding: 0 4px 0 6px;
       cursor: pointer;
       border: 0;
       background: transparent;
@@ -1200,33 +1215,40 @@ function styleSheet(doc: Document): HTMLStyleElement {
       font: inherit;
       text-align: left;
     }
-    .status-icon { font-size: 10px; opacity: 0.95; }
+    .status-icon {
+      display: grid;
+      place-content: center;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 auto;
+      opacity: 0.95;
+    }
+    .status-icon svg { width: 14px; height: 14px; display: block; }
     .badge {
       font: 600 10px/1.2 ui-sans-serif, system-ui, sans-serif;
       padding: 2px 6px;
       border-radius: ${HudMetrics.radius}px;
       background: rgba(255,255,255,0.16);
       white-space: nowrap;
+      flex: 0 0 auto;
     }
-    .live {
+    .live-line {
       min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-    .flow {
+      flex: 1;
       margin: 0;
-      font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      font: 12px/1.3 ui-sans-serif, system-ui, sans-serif;
     }
-    .meta, .detail, [data-hud-action], [data-hud-status] {
+    .flow { font-weight: 600; }
+    .progress-text, .detail {
+      color: rgba(255,255,255,0.78);
+      font-weight: 400;
+    }
+    .meta, [data-hud-action], [data-hud-status] {
       margin: 0;
       color: rgba(255,255,255,0.78);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
     .sr-only {
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -1237,6 +1259,7 @@ function styleSheet(doc: Document): HTMLStyleElement {
       align-items: center;
       gap: 0;
       padding-right: 4px;
+      flex: 0 0 auto;
     }
     .icon-btn {
       box-sizing: border-box;
@@ -1250,10 +1273,21 @@ function styleSheet(doc: Document): HTMLStyleElement {
       border-radius: ${HudMetrics.radiusCompact}px;
       background: transparent;
       color: ${HudColors.overlayForeground};
-      font: 600 14px/1 ui-sans-serif, system-ui, sans-serif;
+      display: grid;
+      place-content: center;
+      font: 600 12px/1 ui-sans-serif, system-ui, sans-serif;
       cursor: pointer;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
+    }
+    .icon-btn svg { width: ${HudMetrics.iconSize}px; height: ${HudMetrics.iconSize}px; display: block; }
+    .chevron-btn {
+      width: 20px;
+      min-width: 20px;
+      height: 28px;
+      min-height: 28px;
+      flex: 0 0 auto;
+      color: rgba(255,255,255,0.85);
     }
     .icon-btn.active {
       background: rgba(37, 99, 235, 0.22);
@@ -1410,23 +1444,22 @@ function panel(
             <span></span><span></span><span></span><span></span><span></span>
           </div>
           <button type="button" class="status-hit" data-hud-status-hit aria-label="Toggle list">
-            <span class="status-icon" data-hud-status-icon>●</span>
+            <span class="status-icon" data-hud-status-icon></span>
             <span class="badge" data-hud-badge hidden></span>
-            <span class="live">
-              <span class="flow" data-hud-flow></span>
-              <span class="detail" data-hud-detail></span>
-              <span class="sr-only" data-hud-action></span>
-              <span class="sr-only" data-hud-status></span>
+            <span class="live-line">
+              <span class="flow" data-hud-flow></span><span class="progress-text" data-hud-progress-text></span><span class="detail" data-hud-detail></span>
             </span>
+            <span class="sr-only" data-hud-action></span>
+            <span class="sr-only" data-hud-status></span>
+            <span class="icon-btn chevron-btn" data-hud-chevron aria-hidden="true"></span>
           </button>
           <div class="actions">
-            <button type="button" class="icon-btn" data-hud-chevron aria-label="Expand list">▾</button>
-            <button type="button" class="icon-btn" data-hud-tools aria-label="Tools" title="Tools">☰</button>
-            <button type="button" class="icon-btn" data-hud-pause aria-label="Pause" title="Pause">⏸</button>
-            <button type="button" class="icon-btn" data-hud-step aria-label="Step" title="Step">Step</button>
-            <button type="button" class="icon-btn" data-hud-stop aria-label="Stop" title="Stop">⏹</button>
+            <button type="button" class="icon-btn" data-hud-tools aria-label="Tools" title="Tools"></button>
+            <button type="button" class="icon-btn" data-hud-pause aria-label="Pause" title="Pause"></button>
+            <button type="button" class="icon-btn" data-hud-step aria-label="Step" title="Step"></button>
+            <button type="button" class="icon-btn" data-hud-stop aria-label="Stop" title="Stop"></button>
             <button type="button" class="icon-btn text-btn" data-hud-details hidden>Details</button>
-            <button type="button" class="icon-btn" data-hud-close hidden aria-label="Close" title="Close">✕</button>
+            <button type="button" class="icon-btn" data-hud-close hidden aria-label="Close" title="Close"></button>
           </div>
         </div>
         <div class="live-caption" data-hud-live-caption hidden></div>
@@ -1457,6 +1490,9 @@ function bindUi(shadow: ShadowRoot) {
     action: shadow.querySelector('[data-hud-action]') as HTMLElement,
     status: shadow.querySelector('[data-hud-status]') as HTMLElement,
     detail: shadow.querySelector('[data-hud-detail]') as HTMLElement,
+    progressText: shadow.querySelector(
+      '[data-hud-progress-text]',
+    ) as HTMLElement,
     badge: shadow.querySelector('[data-hud-badge]') as HTMLElement,
     statusIcon: shadow.querySelector('[data-hud-status-icon]') as HTMLElement,
     statusHit: shadow.querySelector(
@@ -1471,7 +1507,7 @@ function bindUi(shadow: ShadowRoot) {
       '[data-hud-progress-track]',
     ) as HTMLElement,
     grip: shadow.querySelector('[data-hud-grip]') as HTMLElement,
-    chevron: shadow.querySelector('[data-hud-chevron]') as HTMLButtonElement,
+    chevron: shadow.querySelector('[data-hud-chevron]') as HTMLElement,
     tools: shadow.querySelector('[data-hud-tools]') as HTMLButtonElement,
     pace: shadow.querySelector('[data-hud-pace]') as HTMLElement | null,
     pause: shadow.querySelector('[data-hud-pause]') as HTMLButtonElement,

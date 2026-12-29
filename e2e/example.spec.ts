@@ -92,13 +92,15 @@ test('Pause, Step, and Stop finish the run on a phone viewport', async ({
       overlap,
       hasGrip: Boolean(host.shadowRoot!.querySelector('[data-hud-grip]')),
       hasBar: Boolean(host.shadowRoot!.querySelector('.bar')),
+      paddingBottom: getComputedStyle(document.documentElement).paddingBottom,
     };
   });
-  expect(layout.bottom).toBe('auto');
-  expect(layout.top.length).toBeGreaterThan(0);
+  expect(layout.top).toBe('auto');
+  expect(layout.bottom.length).toBeGreaterThan(0);
   expect(layout.overlap).toBe(false);
   expect(layout.hasGrip).toBe(true);
   expect(layout.hasBar).toBe(true);
+  expect(Number.parseFloat(layout.paddingBottom)).toBeGreaterThan(0);
 
   await page.getByRole('button', { name: 'Step', exact: true }).tap();
   await expect(hud).toContainText('✓');
@@ -169,14 +171,15 @@ test('finished summary lists both flows without covering the page', async ({
       shellRect.top > headRect.bottom
     );
     return {
-      paddingTop: getComputedStyle(document.documentElement).paddingTop,
-      shellBottom: shellRect.bottom,
-      headTop: headRect.top,
+      paddingBottom: getComputedStyle(document.documentElement).paddingBottom,
+      shellTop: shellRect.top,
+      headBottom: headRect.bottom,
+      viewportH: window.innerHeight,
       overlap,
     };
   });
-  expect(Number.parseFloat(layout.paddingTop)).toBeGreaterThan(0);
-  expect(layout.headTop).toBeGreaterThanOrEqual(layout.shellBottom - 1);
+  expect(Number.parseFloat(layout.paddingBottom)).toBeGreaterThan(0);
+  expect(layout.shellTop).toBeGreaterThan(layout.headBottom - 1);
   expect(layout.overlap).toBe(false);
 });
 
@@ -267,7 +270,7 @@ test('demo pace shows intermediate steps before Finished', async ({
   expect(structure.opacity).toMatch(/rgba\(26,\s*26,\s*26,\s*0\.?62/i);
   // Close Tools so the steps panel can show; stay paused on the first step.
   await page.getByRole('button', { name: 'Tools' }).click();
-  await page.getByRole('button', { name: 'Expand list' }).click();
+  await page.getByRole('button', { name: 'Toggle list' }).click();
   await expect(hud).toContainText('Email');
   await expect(page.getByText('Finished')).toHaveCount(0);
   await expect(page.locator('[data-fanny-narration]')).toContainText(

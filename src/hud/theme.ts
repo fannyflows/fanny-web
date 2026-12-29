@@ -29,7 +29,8 @@ export const HudMetrics = {
   radiusCompact: 4,
   barHeight: 44,
   railWidth: 28,
-  hitSize: 44,
+  /** Flutter `_HudBar._hitSize`. */
+  hitSize: 32,
   iconSize: 16,
   edgeInset: 8,
   cardWidthCompact: 280,

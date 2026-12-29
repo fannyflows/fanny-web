@@ -331,7 +331,7 @@ describe('createHud', () => {
     hud.destroy();
   });
 
-  it('docks to the top on narrow viewports and reserves page space', async () => {
+  it('docks to the bottom on narrow viewports and reserves page space', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) =>
       ({
@@ -357,9 +357,11 @@ describe('createHud', () => {
     const catalog = catalogOf([{ id: 'ok', name: 'Ok', action: 'test.ok' }]);
     await hud.run((signal) => runner.runFlow('main', { catalog, signal }));
 
-    expect(host.style.getPropertyValue('top')).toContain('safe-area-inset-top');
-    expect(host.style.getPropertyValue('bottom')).toBe('auto');
-    expect(document.documentElement.style.paddingTop).toMatch(/px$/);
+    expect(host.style.getPropertyValue('top')).toBe('auto');
+    expect(host.style.getPropertyValue('bottom')).toContain(
+      'safe-area-inset-bottom',
+    );
+    expect(document.documentElement.style.paddingBottom).toMatch(/px$/);
     expect(shadowOf().querySelector('[data-hud-flow]')?.textContent).toBe(
       'Finished',
     );
@@ -368,7 +370,7 @@ describe('createHud', () => {
         .hidden,
     ).toBe(false);
     hud.destroy();
-    expect(document.documentElement.style.paddingTop).toBe('');
+    expect(document.documentElement.style.paddingBottom).toBe('');
     window.matchMedia = original;
   });
 
