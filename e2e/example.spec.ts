@@ -50,7 +50,69 @@ test('shows the HUD only while sample flows run', async ({ page }) => {
   expect(report.results[0]!.status).toBe('pass');
 });
 
-test('runs the sample flows in Chromium', async ({ page }) => {
+test('Pause, Step, and Stop finish the run on a phone viewport', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'webkit-iphone',
+    'Phone touch coverage runs on the webkit-iphone project',
+  );
+
+  await page.goto('/?fanny=1');
+  await expect(page.getByTestId('run-flows')).toBeVisible();
+  await page.waitForFunction(() => Boolean(window.fannyExample));
+
+  await page.evaluate(() => window.fannyExample!.pause());
+  const pending = page.evaluate(() => window.fannyExample!.runAll());
+
+  const hud = page.locator('[data-fanny-hud]');
+  await expect(hud).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeEnabled();
+
+  const layout = await page.evaluate(() => {
+    const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+    const panel = host.shadowRoot!.querySelector('.panel') as HTMLElement;
+    const run = document.querySelector(
+      '[data-testid="run-flows"]',
+    ) as HTMLElement;
+    const panelRect = panel.getBoundingClientRect();
+    const runRect = run.getBoundingClientRect();
+    const overlap = !(
+      panelRect.right < runRect.left ||
+      panelRect.left > runRect.right ||
+      panelRect.bottom < runRect.top ||
+      panelRect.top > runRect.bottom
+    );
+    return {
+      top: host.style.getPropertyValue('top'),
+      bottom: host.style.getPropertyValue('bottom'),
+      overlap,
+    };
+  });
+  expect(layout.bottom).toBe('auto');
+  expect(layout.top.length).toBeGreaterThan(0);
+  expect(layout.overlap).toBe(false);
+
+  await page.getByRole('button', { name: 'Step' }).tap();
+  await expect(hud).toContainText('success');
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Stop' }).tap();
+
+  const report = await pending;
+  expect(report.results).toHaveLength(1);
+  expect(report.results[0]!.status).toBe('cancelled');
+
+  await expect(page.getByRole('button', { name: 'Close' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Close' }).tap();
+  await expect(hud).toBeHidden();
+});
+
+test('runs the sample flows', async ({ page }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'chromium',
+    'Full sample run is covered on Chromium',
+  );
+
   await page.goto('/?fanny=1');
   await expect(page.getByTestId('run-flows')).toBeVisible();
   await page.waitForFunction(() => Boolean(window.fannyExample));

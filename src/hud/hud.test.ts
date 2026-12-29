@@ -195,6 +195,110 @@ describe('createHud', () => {
     hud.destroy();
   });
 
+  it('keeps Stop armed across several flows in one run session', async () => {
+    const hud = createHud({ enabled: true });
+    const seen: string[] = [];
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.mark', (params) => {
+      seen.push(String(params.id));
+      return { status: 'ok' };
+    });
+    const first = catalogOf([
+      { id: 'one', name: 'One', action: 'test.mark', params: { id: 'one' } },
+      { id: 'two', name: 'Two', action: 'test.mark', params: { id: 'two' } },
+    ]);
+    const second = catalogOf(
+      [
+        {
+          id: 'later',
+          name: 'Later',
+          action: 'test.mark',
+          params: { id: 'later' },
+        },
+      ],
+      'Second flow',
+    );
+
+    hud.pause();
+    const pending = hud.run(async (signal) => {
+      const results = [];
+      results.push(await runner.runFlow('main', { catalog: first, signal }));
+      if (signal.aborted) return results;
+      results.push(await runner.runFlow('main', { catalog: second, signal }));
+      return results;
+    });
+
+    await expect
+      .poll(() => shadowOf().querySelector('[data-hud-action]')?.textContent)
+      .toBe('test.mark');
+    expect(
+      (shadowOf().querySelector('[data-hud-stop]') as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+    hud.step();
+    await expect.poll(() => seen).toEqual(['one']);
+    expect(
+      (shadowOf().querySelector('[data-hud-stop]') as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+    hud.stop();
+    const results = await pending;
+    expect(results).toHaveLength(1);
+    expect(results[0]!.status).toBe('cancelled');
+    expect(seen).toEqual(['one']);
+    hud.destroy();
+  });
+
+  it('shows Close after a run and dismisses the HUD', async () => {
+    const hud = createHud({ enabled: true });
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.ok', () => ({ status: 'ok' }));
+    const catalog = catalogOf([{ id: 'ok', name: 'Ok', action: 'test.ok' }]);
+    await hud.run((signal) => runner.runFlow('main', { catalog, signal }));
+
+    const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+    const close = shadowOf().querySelector(
+      '[data-hud-close]',
+    ) as HTMLButtonElement;
+    expect(close.hidden).toBe(false);
+    expect(close.disabled).toBe(false);
+    close.click();
+    expect(host.hidden).toBe(true);
+    hud.destroy();
+  });
+
+  it('docks to the top on narrow viewports', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: String(query).includes('max-width'),
+        media: query,
+        onchange: null,
+        addListener() {},
+        removeListener() {},
+        addEventListener() {},
+        removeEventListener() {},
+        dispatchEvent() {
+          return false;
+        },
+      }) as MediaQueryList) as typeof window.matchMedia;
+
+    const hud = createHud({ enabled: true });
+    const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+    host.hidden = false;
+    window.dispatchEvent(new Event('resize'));
+    expect(host.style.getPropertyValue('top')).toContain('safe-area-inset-top');
+    expect(host.style.getPropertyValue('bottom')).toBe('auto');
+    hud.destroy();
+    window.matchMedia = original;
+  });
+
   it('exposes keyboard-focusable pause, step, and stop controls', async () => {
     const hud = createHud({ enabled: true });
     const runner = createRunner({

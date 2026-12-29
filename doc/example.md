@@ -37,17 +37,20 @@ Sample catalog: `examples/vanilla/flows/catalog.json` (format 1.0).
 | `soft-fail-and-cleanup` | `continueOnFail`, `alwaysRun`                               |
 
 With the flag on, the page exposes `window.fannyExample.runAll()` and a
-**Run sample flows** button. The HUD appears while those flows run.
+**Run sample flows** button. The HUD appears while those flows run. Both
+sample flows share one HUD `run()` session, so Stop ends the whole batch.
+After a run, Close hides the HUD.
 
 ## Browser check
 
 ```bash
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:e2e
 ```
 
-The check starts the example, runs the sample flows in Chromium, and asserts
-the recorded outcomes. Password values must stay masked.
+The check starts the example and runs projects for Chromium and WebKit with
+the iPhone device descriptor. It asserts sample outcomes, password masking,
+and that Pause, Step, and Stop complete a run on the phone viewport.
 
 ## Safety
 
