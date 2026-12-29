@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Example: Field desk matches the Flutter example theme, navigation, and
+  screens — amber accent, radius 8, Roboto, Material icons, job header that
+  stays on screen, login clearance under the start card, week chart, board
+  layout, and Spanish lab strings
+- HUD: flow list page (`createFlowRunnerPage`) behind the Fanny flag. All
+  flows and Automations open Fanny’s runner (search, Record, filters, Run
+  All) instead of starting the batch immediately
 - Demo: Field desk fills the viewport from the top (no page intro above the
   app), matching the Flutter live demo. SEO stays in `<head>` plus a
   `<noscript>` description — no CSS-hidden copy

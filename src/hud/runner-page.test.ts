@@ -1,0 +1,80 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  createFlowRunnerPage,
+  type FlowRunnerListItem,
+} from './runner-page.js';
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+const flows: FlowRunnerListItem[] = [
+  {
+    id: 'smoke',
+    name: 'Smoke',
+    description: 'Sign in and read the counter',
+    domain: 'general',
+    layer: 'ui',
+  },
+  {
+    id: 'ask_for_note',
+    name: 'Ask for note',
+    description: 'Manual prompt',
+    domain: 'board',
+    layer: 'ui',
+    excludeFromRunAll: true,
+  },
+  {
+    id: 'sign_in',
+    name: 'Sign in',
+    description: 'Hidden helper',
+    domain: 'auth',
+    layer: 'ui',
+    hidden: true,
+  },
+];
+
+function shadowOf(): ShadowRoot {
+  const host = document.querySelector('[data-fanny-runner]');
+  expect(host).toBeTruthy();
+  return host!.shadowRoot!;
+}
+
+describe('createFlowRunnerPage', () => {
+  it('mounts nothing when the flag is off', () => {
+    const page = createFlowRunnerPage({
+      enabled: false,
+      flows: () => flows,
+      onRun: () => {},
+    });
+    expect(document.querySelector('[data-fanny-runner]')).toBeNull();
+    page.open();
+    expect(document.querySelector('[data-fanny-runner]')).toBeNull();
+  });
+
+  it('opens the Fanny list with search, Record, filters, and Run All', () => {
+    const onRun = vi.fn();
+    const page = createFlowRunnerPage({
+      enabled: true,
+      flows: () => flows,
+      onRun,
+    });
+    const root = shadowOf();
+    const host = document.querySelector('[data-fanny-runner]') as HTMLElement;
+    expect(host.hidden).toBe(true);
+    page.open();
+    expect(host.hidden).toBe(false);
+    expect(root.textContent).toContain('Fanny');
+    expect(root.querySelector('[data-runner-record]')?.textContent).toContain(
+      'Record',
+    );
+    expect(root.querySelector('[data-runner-run-all]')?.textContent).toBe(
+      'Run All (1)',
+    );
+    expect(root.querySelector('[data-flow="smoke"]')).toBeTruthy();
+    expect(root.querySelector('[data-flow="sign_in"]')).toBeNull();
+    (root.querySelector('[data-runner-run-all]') as HTMLButtonElement).click();
+    expect(onRun).toHaveBeenCalledWith(['smoke']);
+    page.destroy();
+  });
+});
