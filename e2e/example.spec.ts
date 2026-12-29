@@ -275,7 +275,9 @@ test('demo pace shows intermediate steps before Finished', async ({
   expect(structure.grip).toBe(true);
   expect(structure.tools).toBe(true);
   expect(structure.steps).toBe(true);
-  expect(structure.opacity).toMatch(/rgba\(26,\s*26,\s*26,\s*0\.?62/i);
+  // Painted surface alpha (denser than Flutter's 0.62 config so the bar
+  // reads near-black on a light host page).
+  expect(structure.opacity).toMatch(/rgba\(26,\s*26,\s*26,\s*0\.92/);
   // Close Tools so the steps panel can show; stay paused on the first step.
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('button', { name: 'Toggle list' }).click();

@@ -31,11 +31,7 @@ import {
   setIcon,
 } from './icons.js';
 import { createHudRecorder, type HudRecorder } from './recorder.js';
-import {
-  HudColors,
-  HudMetrics,
-  HUD_SURFACE_ALPHA,
-} from './theme.js';
+import { HudColors, HudMetrics, HUD_SURFACE_ALPHA } from './theme.js';
 
 const HOST_ATTR = 'data-fanny-hud';
 const NARRATION_ATTR = 'data-fanny-narration';
@@ -1134,7 +1130,11 @@ function applyHostChrome(
   // Flutter: fixed card width (280 compact / 380 wide), bottom-right with
   // `_edgeInset` 8 (+ safe area). Never stretch full bleed on phone.
   host.style.setProperty('width', `${width}px`, 'important');
-  host.style.setProperty('max-width', `calc(100vw - ${HudMetrics.edgeInset * 2}px)`, 'important');
+  host.style.setProperty(
+    'max-width',
+    `calc(100vw - ${HudMetrics.edgeInset * 2}px)`,
+    'important',
+  );
   if (origin) {
     host.style.setProperty('top', `${origin.top}px`, 'important');
     host.style.setProperty('left', `${origin.left}px`, 'important');

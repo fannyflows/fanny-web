@@ -361,13 +361,11 @@ describe('createHud', () => {
     expect(host.style.getPropertyValue('bottom')).toContain(
       'safe-area-inset-bottom',
     );
-    expect(host.style.getPropertyValue('right')).toContain(
-      String(8),
-    );
+    expect(host.style.getPropertyValue('right')).toContain(String(8));
     expect(host.style.getPropertyValue('width')).toMatch(/px$/);
-    expect(Number.parseFloat(host.style.getPropertyValue('width'))).toBeLessThanOrEqual(
-      280,
-    );
+    expect(
+      Number.parseFloat(host.style.getPropertyValue('width')),
+    ).toBeLessThanOrEqual(280);
     expect(document.documentElement.style.paddingBottom).toMatch(/px$/);
     expect(shadowOf().querySelector('[data-hud-flow]')?.textContent).toBe(
       'Finished',
