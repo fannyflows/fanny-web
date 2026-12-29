@@ -7,20 +7,24 @@ if (!root) throw new Error('Missing #app');
 mountApp(root);
 
 if (isDemoBuild()) {
-  document.title = 'Fanny Web demo';
-  const intro = document.createElement('section');
-  intro.className = 'demo-intro';
-  intro.dataset.testid = 'demo-intro';
-  const heading = document.createElement('h1');
-  heading.textContent = 'Fanny Web demo';
-  const lead = document.createElement('p');
-  lead.textContent =
-    'This page runs Fanny Flow Format sample flows in the browser, with the run HUD turned on.';
-  const how = document.createElement('p');
-  how.textContent =
-    'Tap Run sample flows. The first flow signs in and opens a note. The second shows a soft failure and cleanup. Use Pause, Step, and Stop on the HUD while a flow is running; Stop ends the whole batch. Close hides the HUD when a run finishes. Add ?fanny=0 to the address to view the page with Fanny off.';
-  intro.append(heading, lead, how);
-  root.before(intro);
+  document.title = 'Fanny Web demo – run UI flows in the browser';
+  // Demo build injects the intro into index.html so crawlers can read it.
+  // Keep a JS fallback for any build that skipped the HTML transform.
+  if (!document.querySelector('[data-testid="demo-intro"]')) {
+    const intro = document.createElement('section');
+    intro.className = 'demo-intro';
+    intro.dataset.testid = 'demo-intro';
+    const heading = document.createElement('h1');
+    heading.textContent = 'Fanny Web demo';
+    const lead = document.createElement('p');
+    lead.textContent =
+      'This page runs Fanny Flow Format sample flows in the browser, with the run HUD turned on.';
+    const how = document.createElement('p');
+    how.textContent =
+      'Tap Run sample flows. The first flow signs in and opens a note. The second shows a soft failure and cleanup. Use Pause, Step, and Stop on the HUD while a flow is running; Stop ends the whole batch. Close hides the HUD when a run finishes. Add ?fanny=0 to the address to view the page with Fanny off.';
+    intro.append(heading, lead, how);
+    root.before(intro);
+  }
 }
 
 declare global {

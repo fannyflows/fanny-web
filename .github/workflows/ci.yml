@@ -84,7 +84,7 @@ jobs:
       - name: Build static demo
         run: npm run build:demo
 
-      - name: Check relative asset paths
+      - name: Check demo assets and SEO tags
         run: node scripts/check-demo-build.mjs
 
       - name: Upload demo artifact

@@ -1,7 +1,16 @@
 # fanny-web
 
-Run [Fanny Flow Format](https://fannyflows.dev/spec/) UI flows **inside your web
-app** — the same JSON flows as the Flutter package
+[![CI](https://github.com/fannyflows/fanny-web/actions/workflows/ci.yml/badge.svg)](https://github.com/fannyflows/fanny-web/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
+Fanny Web runs declarative, deterministic JSON UI flows inside your web app.
+No LLM is involved, and it stays off unless a development flag is on.
+
+Site: [https://fannyflows.dev](https://fannyflows.dev) ·
+Demo: [https://fannyflows.dev/demo/web/](https://fannyflows.dev/demo/web/) ·
+Spec: [https://fannyflows.dev/spec/](https://fannyflows.dev/spec/)
+
+The same JSON flows are used by the Flutter package
 [`fanny`](https://pub.dev/packages/fanny).
 
 | Status | Early development — not yet published on npm |
