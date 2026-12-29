@@ -311,6 +311,137 @@ describe('DOM actions', () => {
     expect(taps).toBe(2);
   });
 
+  it('treats params.text on enterText as the value to type', async () => {
+    document.body.innerHTML = `
+      <label>Email
+        <input data-testid="email" placeholder="Email" />
+      </label>
+    `;
+    const input = document.querySelector('input')!;
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'type',
+              name: 'Type',
+              action: 'ui.enterText',
+              params: { identifier: 'email', text: 'typed-value' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(input.value).toBe('typed-value');
+  });
+
+  it('returns unsupported when ui.screenshot has no host capture', async () => {
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'shot',
+              name: 'Shot',
+              action: 'ui.screenshot',
+              params: { name: 'home' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.steps[0]!.result.status).toBe('unsupported');
+    expect(result.steps[0]!.result.action).toBe('screenshot');
+  });
+
+  it('swipes the nearest scrollable container', async () => {
+    document.body.innerHTML = `
+      <div data-testid="scroller" style="overflow: auto; height: 40px">
+        <button data-testid="item">Item</button>
+      </div>
+    `;
+    const scroller = document.querySelector(
+      '[data-testid="scroller"]',
+    ) as HTMLElement;
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'swipe',
+              name: 'Swipe',
+              action: 'ui.swipe',
+              params: { identifier: 'item', direction: 'down' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(scroller.scrollTop).toBe(240);
+  });
+
+  it('swipes the window when no scrollable container exists', async () => {
+    document.body.innerHTML = `<button data-testid="item">Item</button>`;
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const runner = createRunner({ enabled: true, dom: true });
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'swipe',
+              name: 'Swipe',
+              action: 'ui.swipe',
+              params: { identifier: 'item', direction: 'down' },
+            },
+          ],
+        },
+      ],
+    });
+    const result = await runner.runFlow('main', { catalog });
+    expect(result.status).toBe('pass');
+    expect(scrollBy).toHaveBeenCalled();
+  });
+
+  it('treats hidden and display-none elements as not visible', () => {
+    document.body.innerHTML = `
+      <button data-testid="hidden" hidden>Hidden</button>
+      <button data-testid="gone" style="display: none">Gone</button>
+      <button data-testid="shown">Shown</button>
+    `;
+    const hidden = findElements(
+      { identifier: 'hidden', visible: true },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    const gone = findElements(
+      { identifier: 'gone', visible: true },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    const shown = findElements(
+      { identifier: 'shown', visible: true },
+      { root: document, testIdAttribute: 'data-testid' },
+    );
+    expect(hidden.matches).toEqual([]);
+    expect(gone.matches).toEqual([]);
+    expect(shown.picked?.textContent).toBe('Shown');
+  });
+
   it('times out waits with fake timers', async () => {
     vi.useFakeTimers();
     document.body.innerHTML = `<p>Other</p>`;
