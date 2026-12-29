@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Static demo build: `npm run build:demo` writes `examples/vanilla/dist-demo`
+  with Fanny and the HUD on, relative asset paths for `/demo/web/`, and a
+  short page intro
+- Docs: [doc/example.md](./doc/example.md)
 - Sync conformance cases and schema from the format repo: `continueOnFail`
   disables retry, `require` runs before `when` and is never retried,
   `alwaysRun` still evaluates `require`, and fractional `timeoutSeconds`

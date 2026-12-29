@@ -53,6 +53,7 @@
     "format:check": "prettier --check .",
     "check:schema": "node scripts/check-schema-sync.mjs",
     "example:dev": "vite --config examples/vanilla/vite.config.ts",
+    "build:demo": "vite build --config examples/vanilla/vite.config.ts --mode demo",
     "example:typecheck": "tsc -p examples/vanilla/tsconfig.json --noEmit",
     "test:e2e": "playwright test"
   },
