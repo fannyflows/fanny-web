@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Static demo build: `npm run build:demo` writes `examples/vanilla/dist-demo`
+  with Fanny and the HUD on, relative asset paths for `/demo/web/`, and a
+  short page intro
+- Docs: [doc/example.md](./doc/example.md)
 - HUD: `createHud` overlay in a Shadow DOM root with flow name, step status,
   result list, target highlight, and pause / step / stop
 - Docs: [doc/hud.md](./doc/hud.md)

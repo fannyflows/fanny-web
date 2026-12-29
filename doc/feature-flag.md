@@ -16,3 +16,7 @@ Recommended pattern:
 Pass `enabled: true` to `createRunner` / `createFannyWeb` only when that
 flag is on. The [example app](./example.md) uses `?fanny=1` for local work;
 keep that kind of switch out of production.
+
+The public demo build is the exception: `npm run build:demo` turns Fanny and
+the HUD on so visitors can run the sample flows. That build is only for the
+hosted demo, not for an app release.

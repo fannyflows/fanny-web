@@ -1,10 +1,27 @@
 import { mountApp } from './app.js';
-import { isFannyEnabled } from './fanny-flag.js';
+import { isDemoBuild, isFannyEnabled } from './fanny-flag.js';
 import type { ExampleRunReport } from './run-flows.js';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app');
 mountApp(root);
+
+if (isDemoBuild()) {
+  document.title = 'Fanny Web demo';
+  const intro = document.createElement('section');
+  intro.className = 'demo-intro';
+  intro.dataset.testid = 'demo-intro';
+  const heading = document.createElement('h1');
+  heading.textContent = 'Fanny Web demo';
+  const lead = document.createElement('p');
+  lead.textContent =
+    'This page runs Fanny Flow Format sample flows in the browser, with the run HUD turned on.';
+  const how = document.createElement('p');
+  how.textContent =
+    'Click Run sample flows. The first flow signs in and opens a note. The second shows a soft failure and cleanup. Use Pause, Step, and Stop on the HUD while a flow is running. Add ?fanny=0 to the address to view the page with Fanny off.';
+  intro.append(heading, lead, how);
+  root.before(intro);
+}
 
 declare global {
   interface Window {
