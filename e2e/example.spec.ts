@@ -21,7 +21,9 @@ test('shows the HUD only while sample flows run', async ({ page }) => {
   await expect(hud).toBeVisible();
   await expect(page.getByText('Sign in and open a note')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Step' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Step', exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
 
   const colors = await page.evaluate(() => {
@@ -39,8 +41,8 @@ test('shows the HUD only while sample flows run', async ({ page }) => {
   });
   expect(colors.hud).not.toBe(colors.host);
 
-  await page.getByRole('button', { name: 'Step' }).click();
-  await page.getByRole('button', { name: 'Step' }).click();
+  await page.getByRole('button', { name: 'Step', exact: true }).click();
+  await page.getByRole('button', { name: 'Step', exact: true }).click();
   await expect(hud).toContainText('***');
   await expect(hud).not.toContainText('secret-pass');
 
@@ -72,30 +74,45 @@ test('Pause, Step, and Stop finish the run on a phone viewport', async ({
 
   const layout = await page.evaluate(() => {
     const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
-    const panel = host.shadowRoot!.querySelector('.panel') as HTMLElement;
+    const shell = host.shadowRoot!.querySelector('.shell') as HTMLElement;
     const run = document.querySelector(
       '[data-testid="run-flows"]',
     ) as HTMLElement;
-    const panelRect = panel.getBoundingClientRect();
+    const shellRect = shell.getBoundingClientRect();
     const runRect = run.getBoundingClientRect();
     const overlap = !(
-      panelRect.right < runRect.left ||
-      panelRect.left > runRect.right ||
-      panelRect.bottom < runRect.top ||
-      panelRect.top > runRect.bottom
+      shellRect.right < runRect.left ||
+      shellRect.left > runRect.right ||
+      shellRect.bottom < runRect.top ||
+      shellRect.top > runRect.bottom
     );
     return {
       top: host.style.getPropertyValue('top'),
       bottom: host.style.getPropertyValue('bottom'),
+      right: host.style.getPropertyValue('right'),
+      width: host.getBoundingClientRect().width,
       overlap,
+      hasGrip: Boolean(host.shadowRoot!.querySelector('[data-hud-grip]')),
+      hasBar: Boolean(host.shadowRoot!.querySelector('.bar')),
+      paddingBottom: getComputedStyle(document.documentElement).paddingBottom,
+      narrationDisplay: (
+        document.querySelector('[data-fanny-narration]') as HTMLElement
+      ).style.getPropertyValue('display'),
     };
   });
-  expect(layout.bottom).toBe('auto');
-  expect(layout.top.length).toBeGreaterThan(0);
+  expect(layout.top).toBe('auto');
+  expect(layout.bottom.length).toBeGreaterThan(0);
+  expect(layout.right.length).toBeGreaterThan(0);
+  expect(layout.width).toBeLessThanOrEqual(280 + 1);
   expect(layout.overlap).toBe(false);
+  expect(layout.hasGrip).toBe(true);
+  expect(layout.hasBar).toBe(true);
+  expect(Number.parseFloat(layout.paddingBottom)).toBeGreaterThan(0);
+  expect(layout.narrationDisplay).toBe('none');
 
-  await page.getByRole('button', { name: 'Step' }).tap();
-  await expect(hud).toContainText('success');
+  await page.getByRole('button', { name: 'Step', exact: true }).tap();
+  await expect(hud).toContainText('✓');
+  await expect(hud).toContainText('Email');
   await expect(page.getByRole('button', { name: 'Resume' })).toBeEnabled();
   await page.getByRole('button', { name: 'Stop' }).tap();
 
@@ -103,9 +120,10 @@ test('Pause, Step, and Stop finish the run on a phone viewport', async ({
   expect(report.results).toHaveLength(1);
   expect(report.results[0]!.status).toBe('cancelled');
 
-  await expect(page.getByText('Finished')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Close' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Close' }).tap();
+  await expect(hud).toContainText('Finished');
+  const close = hud.locator('[data-hud-close]');
+  await expect(close).toBeVisible();
+  await close.tap();
   await expect(hud).toBeHidden();
 });
 
@@ -139,7 +157,7 @@ test('finished summary lists both flows without covering the page', async ({
 
   const hud = page.locator('[data-fanny-hud]');
   await expect(page.getByText('Finished')).toBeVisible();
-  await expect(page.getByText('2 flows')).toBeVisible();
+  await expect(hud).toContainText('2 flows');
   await expect(hud).not.toContainText('ui.enterText');
 
   await page.getByRole('button', { name: 'Details' }).tap();
@@ -150,25 +168,26 @@ test('finished summary lists both flows without covering the page', async ({
 
   const layout = await page.evaluate(() => {
     const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
-    const panel = host.shadowRoot!.querySelector('.panel') as HTMLElement;
+    const shell = host.shadowRoot!.querySelector('.shell') as HTMLElement;
     const heading = document.querySelector('h1') as HTMLElement;
-    const panelRect = panel.getBoundingClientRect();
+    const shellRect = shell.getBoundingClientRect();
     const headRect = heading.getBoundingClientRect();
     const overlap = !(
-      panelRect.right < headRect.left ||
-      panelRect.left > headRect.right ||
-      panelRect.bottom < headRect.top ||
-      panelRect.top > headRect.bottom
+      shellRect.right < headRect.left ||
+      shellRect.left > headRect.right ||
+      shellRect.bottom < headRect.top ||
+      shellRect.top > headRect.bottom
     );
     return {
-      paddingTop: getComputedStyle(document.documentElement).paddingTop,
-      panelBottom: panelRect.bottom,
-      headTop: headRect.top,
+      paddingBottom: getComputedStyle(document.documentElement).paddingBottom,
+      shellTop: shellRect.top,
+      headBottom: headRect.bottom,
+      viewportH: window.innerHeight,
       overlap,
     };
   });
-  expect(Number.parseFloat(layout.paddingTop)).toBeGreaterThan(0);
-  expect(layout.headTop).toBeGreaterThanOrEqual(layout.panelBottom - 1);
+  expect(Number.parseFloat(layout.paddingBottom)).toBeGreaterThan(0);
+  expect(layout.shellTop).toBeGreaterThan(layout.headBottom - 1);
   expect(layout.overlap).toBe(false);
 });
 
@@ -230,18 +249,45 @@ test('demo pace shows intermediate steps before Finished', async ({
   await expect(page.getByTestId('run-flows')).toBeVisible();
   await page.waitForFunction(() => Boolean(window.fannyExample));
 
-  await page.evaluate(() => window.fannyExample!.setPace('demo'));
+  await page.evaluate(() => {
+    window.fannyExample!.setPace('demo');
+    window.fannyExample!.pause();
+  });
   const pending = page.evaluate(() => window.fannyExample!.runAll());
 
   const hud = page.locator('[data-fanny-hud]');
   await expect(hud).toBeVisible();
+  await page.getByRole('button', { name: 'Tools' }).click();
   await expect(page.getByRole('button', { name: 'Demo' })).toBeVisible();
-  await expect(page.getByText('ui.enterText')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Follow' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fast' })).toBeVisible();
+  const structure = await page.evaluate(() => {
+    const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+    const root = host.shadowRoot!;
+    return {
+      grip: Boolean(root.querySelector('[data-hud-grip]')),
+      tools: Boolean(root.querySelector('[data-hud-tools]')),
+      steps: Boolean(root.querySelector('[data-hud-steps-panel]')),
+      opacity: getComputedStyle(root.querySelector('.bar') as HTMLElement)
+        .backgroundColor,
+    };
+  });
+  expect(structure.grip).toBe(true);
+  expect(structure.tools).toBe(true);
+  expect(structure.steps).toBe(true);
+  // Painted surface alpha (denser than Flutter's 0.62 config so the bar
+  // reads near-black on a light host page).
+  expect(structure.opacity).toMatch(/rgba\(26,\s*26,\s*26,\s*0\.92/);
+  // Close Tools so the steps panel can show; stay paused on the first step.
+  await page.getByRole('button', { name: 'Tools' }).click();
+  await page.getByRole('button', { name: 'Toggle list' }).click();
+  await expect(hud).toContainText('Email');
   await expect(page.getByText('Finished')).toHaveCount(0);
   await expect(page.locator('[data-fanny-narration]')).toContainText(
     'Enter the email',
   );
 
+  await page.getByRole('button', { name: 'Resume' }).click();
   const report = await pending;
   expect(report.results).toHaveLength(2);
   expect(report.results[0]!.status).toBe('pass');
