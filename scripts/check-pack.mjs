@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Keep the published SDK free of the Node MCP server, and keep
- * fanny-web-mcp packable with its own bin.
+ * @fannyflows/mcp packable with its own bin.
  *
  * Usage: node scripts/check-pack.mjs
  * Run after `npm run build` so dist/ and mcp/dist exist.
@@ -62,7 +62,7 @@ if (rootPkg.peerDependenciesMeta?.playwright?.optional !== true) {
 
 if (rootPkg.bin) {
   fail(
-    'Root package.json must not declare bin (fanny-web-mcp belongs to mcp/).',
+    'Root package.json must not declare bin (@fannyflows/mcp belongs to mcp/).',
   );
 }
 
@@ -86,11 +86,25 @@ for (const name of MCP_RUNTIME_DEPS) {
   }
 }
 
-if (mcpPkg.name !== 'fanny-web-mcp') {
-  fail(`mcp/package.json name must be fanny-web-mcp, got ${mcpPkg.name}`);
+if (rootPkg.name !== '@fannyflows/web') {
+  fail(`Root package.json name must be @fannyflows/web, got ${rootPkg.name}`);
+}
+if (rootPkg.publishConfig?.access !== 'public') {
+  fail('Root package.json publishConfig.access must be public.');
+}
+if (mcpPkg.name !== '@fannyflows/mcp') {
+  fail(`mcp/package.json name must be @fannyflows/mcp, got ${mcpPkg.name}`);
+}
+if (mcpPkg.bin?.['fanny-mcp'] !== './dist/cli.js') {
+  fail('mcp/package.json must declare bin fanny-mcp -> ./dist/cli.js');
 }
 if (mcpPkg.bin?.['fanny-web-mcp'] !== './dist/cli.js') {
-  fail('mcp/package.json must declare bin fanny-web-mcp -> ./dist/cli.js');
+  fail(
+    'mcp/package.json must declare alias bin fanny-web-mcp -> ./dist/cli.js',
+  );
+}
+if (mcpPkg.publishConfig?.access !== 'public') {
+  fail('mcp/package.json publishConfig.access must be public.');
 }
 if (mcpPkg.private === true) {
   fail('mcp/package.json must not be private (publishable package).');
@@ -173,11 +187,11 @@ if (!mcpPaths.includes('README.md')) {
 if (!mcpPaths.includes('LICENSE')) {
   fail('mcp npm pack must include LICENSE.');
 }
-if (mcpPack.name !== 'fanny-web-mcp') {
-  fail(`mcp npm pack name must be fanny-web-mcp, got ${mcpPack.name}`);
+if (mcpPack.name !== '@fannyflows/mcp') {
+  fail(`mcp npm pack name must be @fannyflows/mcp, got ${mcpPack.name}`);
 }
-if (!mcpPkg.bin?.['fanny-web-mcp']) {
-  fail('mcp package.json is missing the fanny-web-mcp bin.');
+if (!mcpPkg.bin?.['fanny-mcp']) {
+  fail('mcp package.json is missing the fanny-mcp bin.');
 }
 
 const mcpMaps = mcpPaths.filter((path) => path.endsWith('.map'));
@@ -195,5 +209,5 @@ for (const path of mcpPaths) {
 
 console.log(
   `Pack check ok: root tarball has no mcp/ or maps (${rootPaths.length} files); ` +
-    `mcp packs fanny-web-mcp bin with dist/cli.js (${mcpPaths.length} files).`,
+    `mcp packs @fannyflows/mcp (fanny-mcp bin) with dist/cli.js (${mcpPaths.length} files).`,
 );

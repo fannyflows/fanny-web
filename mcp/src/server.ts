@@ -169,7 +169,7 @@ export async function startFannyWebMcpServer(
     : ' Mutations are disabled; restart the bridge with `--allow-mutations` to enable actions.';
 
   const server = new McpServer(
-    { name: 'fanny-web-mcp', version: BRIDGE_VERSION },
+    { name: '@fannyflows/mcp', version: BRIDGE_VERSION },
     {
       instructions:
         'Fanny Web MCP bridge. Read-only unless --allow-mutations was enabled. ' +

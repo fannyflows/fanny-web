@@ -31,7 +31,7 @@ function structured(result: {
   return result.structuredContent ?? {};
 }
 
-describe('fanny-web-mcp stdio server', () => {
+describe('@fannyflows/mcp stdio server', () => {
   let client: Client;
   let transport: StdioClientTransport;
   let page: WebSocket;

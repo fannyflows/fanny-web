@@ -1,5 +1,5 @@
 {
-  "name": "fanny-web-mcp",
+  "name": "@fannyflows/mcp",
   "version": "0.0.0",
   "description": "Stdio MCP server that bridges agents to Fanny Web over a loopback WebSocket",
   "license": "MIT",
@@ -25,7 +25,11 @@
     "devtools"
   ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
+    "fanny-mcp": "./dist/cli.js",
     "fanny-web-mcp": "./dist/cli.js"
   },
   "files": [

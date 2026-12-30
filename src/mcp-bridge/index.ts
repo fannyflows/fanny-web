@@ -1,7 +1,7 @@
 /**
  * In-page MCP bridge client.
  *
- * Import from `fanny-web/mcp-bridge` only behind a development or feature
+ * Import from `@fannyflows/web/mcp-bridge` only behind a development or feature
  * flag. Do not ship this entry to end-user production bundles.
  */
 

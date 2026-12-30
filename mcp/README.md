@@ -1,4 +1,4 @@
-# fanny-web-mcp
+# @fannyflows/mcp
 
 Stdio [MCP](https://modelcontextprotocol.io/) server for
 [Fanny Web](https://fannyflows.dev/web/). Coding agents call the same tools as
@@ -10,16 +10,17 @@ MCP server or bridge into production user builds.
 ## Install
 
 ```sh
-npm install -g fanny-web-mcp
-# or: npx fanny-web-mcp --help
+npm install -g @fannyflows/mcp
+# or: npx @fannyflows/mcp --help
 ```
 
-Pair with the `fanny-web` package’s `fanny-web/mcp-bridge` entry in your app.
+The CLI binary is `fanny-mcp` (alias `fanny-web-mcp`). Pair with the
+`@fannyflows/web` package’s `@fannyflows/web/mcp-bridge` entry in your app.
 
 ## Quick start
 
 ```sh
-fanny-web-mcp --allow-mutations --bridge-uri-file=.fanny-mcp-uri
+fanny-mcp --allow-mutations --bridge-uri-file=.fanny-mcp-uri
 ```
 
 Point the page at the URI/token from that file (`?fanny=1&fannyMcp=…&fannyMcpToken=…`).

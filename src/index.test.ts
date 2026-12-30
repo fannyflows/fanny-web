@@ -8,7 +8,7 @@ import {
   validateCatalog,
 } from './index.js';
 
-describe('fanny-web public entry', () => {
+describe('@fannyflows/web public entry', () => {
   it('exports Fanny Flow Format 1.0 constants', () => {
     expect(FANNY_FLOW_FORMAT_VERSION).toBe('1.0');
     expect(FANNY_SCHEMA_URL).toBe('https://fannyflows.dev/schema/1.0.json');

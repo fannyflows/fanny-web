@@ -4,7 +4,7 @@
 Enable it only behind a development or feature flag.
 
 ```ts
-import { createRunner, loadCatalog } from 'fanny-web';
+import { createRunner, loadCatalog } from '@fannyflows/web';
 
 const { catalog } = loadCatalog(json);
 

@@ -1,5 +1,5 @@
 {
-  "name": "fanny-web",
+  "name": "@fannyflows/web",
   "version": "0.0.0",
   "description": "Run declarative, deterministic JSON UI flows inside your web app — no LLM, behind a dev flag",
   "license": "MIT",
@@ -32,6 +32,9 @@
   "sideEffects": false,
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

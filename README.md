@@ -1,4 +1,4 @@
-# fanny-web
+# @fannyflows/web
 
 [![CI](https://github.com/fannyflows/fanny-web/actions/workflows/ci.yml/badge.svg)](https://github.com/fannyflows/fanny-web/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
@@ -40,7 +40,7 @@ import {
   interpolate,
   evaluateExpect,
   CatalogValidationError,
-} from 'fanny-web';
+} from '@fannyflows/web';
 
 const { catalog, warning } = loadCatalog(json);
 if (warning) console.warn(warning);
@@ -58,7 +58,7 @@ Details: [doc/loading-flows.md](./doc/loading-flows.md).
 ## Running flows
 
 ```ts
-import { createRunner, loadCatalog } from 'fanny-web';
+import { createRunner, loadCatalog } from '@fannyflows/web';
 
 const { catalog } = loadCatalog(json);
 const runner = createRunner({
@@ -80,7 +80,7 @@ Details: [doc/runner.md](./doc/runner.md), [doc/reports.md](./doc/reports.md).
 ## Playwright
 
 Fanny is Playwright’s companion: write and repair flows in the app, then run
-them in CI with Playwright. `fanny-web/playwright` exports
+them in CI with Playwright. `@fannyflows/web/playwright` exports
 `runFannyFlow(page, flow, options?)`, plus catalog and URL helpers. Playwright
 is an optional peer dependency. The adapter reuses the in-page runner and
 returns the same JSON and JUnit reports. It does not mount a runner grid.
@@ -123,10 +123,10 @@ the host `smoke` flow (Host badge) and `host_smoke`, matching Flutter
 
 ## MCP bridge
 
-`fanny-web-mcp` is a stdio MCP server under `mcp/` (packaged for npm; not
+`@fannyflows/mcp` is a stdio MCP server under `mcp/` (packaged for npm; not
 published until a `v*.*.*` tag). Until then, run `npm run mcp` from a clone.
 Agents get the same tools as Flutter `fanny_mcp`. The page loads
-`fanny-web/mcp-bridge` only behind the Fanny flag and connects to a loopback
+`@fannyflows/web/mcp-bridge` only behind the Fanny flag and connects to a loopback
 WebSocket with a token. Details: [doc/mcp.md](./doc/mcp.md). Releasing:
 [doc/releasing.md](./doc/releasing.md).
 

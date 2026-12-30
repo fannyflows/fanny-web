@@ -1,6 +1,6 @@
 # Releasing
 
-Maintainer notes for publishing `fanny-web` and `fanny-web-mcp` to npm.
+Maintainer notes for publishing `@fannyflows/web` and `@fannyflows/mcp` to npm.
 Neither package is published from pushes to `main`.
 
 ## Before a release
@@ -28,5 +28,5 @@ Neither package is published from pushes to `main`.
 
 | Package         | Path      | Notes                                       |
 | --------------- | --------- | ------------------------------------------- |
-| `fanny-web`     | repo root | SDK + Playwright adapter + mcp-bridge entry |
-| `fanny-web-mcp` | `mcp/`    | Stdio MCP server binary                     |
+| `@fannyflows/web`     | repo root | SDK + Playwright adapter + mcp-bridge entry |
+| `@fannyflows/mcp` | `mcp/`    | Stdio MCP server binary                     |

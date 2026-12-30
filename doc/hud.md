@@ -4,7 +4,7 @@
 when the same development or feature flag that enables the runner is on.
 
 ```ts
-import { createHud, createRunner, loadCatalog } from 'fanny-web';
+import { createHud, createRunner, loadCatalog } from '@fannyflows/web';
 
 const { catalog } = loadCatalog(json);
 const hud = createHud({

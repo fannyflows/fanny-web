@@ -1,5 +1,5 @@
 /**
- * fanny-web — run Fanny Flow Format 1.0 UI flows inside a web app.
+ * @fannyflows/web — run Fanny Flow Format 1.0 UI flows inside a web app.
  * Spec: https://fannyflows.dev/spec/
  */
 

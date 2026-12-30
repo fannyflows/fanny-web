@@ -39,10 +39,10 @@ jobs:
           ROOT_VERSION="$(node -p "require('./package.json').version")"
           MCP_VERSION="$(node -p "require('./mcp/package.json').version")"
           if [ "$ROOT_VERSION" != "$EXPECTED" ] || [ "$MCP_VERSION" != "$EXPECTED" ]; then
-            echo "Tag $TAG expects version $EXPECTED; got fanny-web@$ROOT_VERSION and fanny-web-mcp@$MCP_VERSION"
+            echo "Tag $TAG expects version $EXPECTED; got @fannyflows/web@$ROOT_VERSION and @fannyflows/mcp@$MCP_VERSION"
             exit 1
           fi
-          echo "Publishing fanny-web@$ROOT_VERSION and fanny-web-mcp@$MCP_VERSION"
+          echo "Publishing @fannyflows/web@$ROOT_VERSION and @fannyflows/mcp@$MCP_VERSION"
 
       - name: Lint
         run: npm run lint
@@ -59,8 +59,8 @@ jobs:
       - name: Pack boundaries
         run: npm run check:pack
 
-      - name: Publish fanny-web
+      - name: Publish @fannyflows/web
         run: npm publish --provenance --access public
 
-      - name: Publish fanny-web-mcp
+      - name: Publish @fannyflows/mcp
         run: npm publish --prefix mcp --provenance --access public
