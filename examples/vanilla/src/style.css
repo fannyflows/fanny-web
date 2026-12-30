@@ -1088,6 +1088,7 @@ button:disabled {
   display: grid;
   grid-template-rows: auto 1px minmax(0, 1fr);
   overflow: hidden;
+  transition: box-shadow 180ms ease;
 }
 
 .lane.accented {
@@ -1761,6 +1762,75 @@ button:disabled {
     opacity: 1;
     transform: none;
   }
+}
+
+.fanny-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.4);
+  padding: 24px;
+  padding-bottom: calc(24px + var(--keyboard-inset, 0px));
+}
+
+.fanny-prompt-card {
+  width: min(420px, 100%);
+  background: var(--elev);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px 18px 14px;
+  animation: dialog-in 150ms ease-out;
+}
+
+.fanny-prompt-card h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.fanny-prompt-card p {
+  margin: 0 0 12px;
+}
+
+.fanny-prompt-card input {
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 12px;
+}
+
+.fanny-prompt-card .row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.fanny-prompt-card button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--elev);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.fanny-prompt-card button.primary {
+  background: var(--accent);
+  color: var(--on-accent, #1a1a1a);
+  border-color: var(--accent);
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 30;
+  width: 280px;
+  pointer-events: none;
+  opacity: 0.96;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.28);
+  background: var(--elev);
+  border-radius: 6px;
 }
 
 .job-status {

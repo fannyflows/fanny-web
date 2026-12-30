@@ -87,7 +87,11 @@ export { createRunner } from './runner/runner.js';
 export type { FannyRunner } from './runner/runner.js';
 
 export { createHud } from './hud/hud.js';
-export type { CreateHudOptions, FannyHud } from './hud/hud.js';
+export type {
+  CreateHudOptions,
+  FannyHud,
+  HudRecoveryAction,
+} from './hud/hud.js';
 export type { HudRecorder, RecordedStep } from './hud/recorder.js';
 export { createFlowRunnerPage } from './hud/runner-page.js';
 export type {

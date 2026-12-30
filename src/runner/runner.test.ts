@@ -387,4 +387,53 @@ describe('createRunner', () => {
     expect(ends).toEqual(['success']);
     expect(flowEnded).toBe(true);
   });
+
+  it('resumes from a failed step and keeps earlier extracts', async () => {
+    const runner = createRunner({ enabled: true });
+    let attempts = 0;
+    runner.registerAction('test.stamp', async () => ({ title: 'Oak desk' }));
+    runner.registerAction('test.gate', async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('blocked once');
+      return { ok: true };
+    });
+    runner.registerAction('test.read', async (_params, ctx) => ({
+      title: ctx.vars.title,
+    }));
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'main',
+          name: 'Main',
+          steps: [
+            {
+              id: 'stamp',
+              name: 'Stamp',
+              action: 'test.stamp',
+              extract: { title: 'title' },
+            },
+            { id: 'gate', name: 'Gate', action: 'test.gate' },
+            { id: 'read', name: 'Read', action: 'test.read' },
+          ],
+        },
+      ],
+    });
+    const failed = await runner.runFlow('main', { catalog, seed: 3 });
+    expect(failed.status).toBe('fail');
+    const resumed = await runner.runFlow('main', {
+      catalog,
+      seed: failed.seed,
+      timestamp: failed.timestamp,
+      startIndex: 1,
+      priorSteps: failed.steps.slice(0, 1),
+    });
+    expect(resumed.status).toBe('pass');
+    expect(resumed.timestamp).toBe(failed.timestamp);
+    expect(resumed.steps.map((step) => step.outcome)).toEqual([
+      'success',
+      'success',
+      'success',
+    ]);
+    expect(resumed.steps[2]!.result.title).toBe('Oak desk');
+  });
 });

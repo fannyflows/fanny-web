@@ -373,7 +373,7 @@ describe('createHud', () => {
     ).toBeLessThanOrEqual(280);
     expect(document.documentElement.style.paddingBottom).toMatch(/px$/);
     expect(shadowOf().querySelector('[data-hud-flow]')?.textContent).toBe(
-      'Finished',
+      'Sample flow',
     );
     expect(
       (shadowOf().querySelector('[data-hud-details]') as HTMLButtonElement)
@@ -384,7 +384,7 @@ describe('createHud', () => {
     window.matchMedia = original;
   });
 
-  it('exposes keyboard-focusable pause, step, and stop controls', async () => {
+  it('exposes keyboard-focusable pause and stop controls', async () => {
     const hud = createHud({ enabled: true });
     const runner = createRunner({
       enabled: true,
@@ -401,13 +401,11 @@ describe('createHud', () => {
 
     const root = shadowOf();
     const pause = root.querySelector('[data-hud-pause]') as HTMLButtonElement;
-    const step = root.querySelector('[data-hud-step]') as HTMLButtonElement;
     const stop = root.querySelector('[data-hud-stop]') as HTMLButtonElement;
+    expect(root.querySelector('[data-hud-step]')).toBeNull();
     expect(pause.tabIndex).toBeGreaterThanOrEqual(0);
-    expect(step.tabIndex).toBeGreaterThanOrEqual(0);
     expect(stop.tabIndex).toBeGreaterThanOrEqual(0);
     expect(pause.getAttribute('aria-label')).toMatch(/pause|resume/i);
-    expect(step.getAttribute('aria-label')).toMatch(/step/i);
     expect(stop.getAttribute('aria-label')).toMatch(/stop/i);
 
     pause.focus();
@@ -638,6 +636,50 @@ describe('createHud', () => {
     hud.stop();
     const result = await pending;
     expect(result.status).toBe('cancelled');
+    hud.destroy();
+  });
+
+  it('offers Retry step, View results, and Close after a failure', async () => {
+    const hud = createHud({ enabled: true });
+    const runner = createRunner({
+      enabled: true,
+      hooks: hud.hooks,
+    });
+    runner.registerAction('test.fail', () => {
+      throw new Error('boom');
+    });
+    const catalog = catalogOf([
+      { id: 'bad', name: 'Bad', action: 'test.fail' },
+    ]);
+    const pending = hud.run(async (signal) => {
+      const result = await runner.runFlow('main', { catalog, signal });
+      const action = await hud.awaitRecovery();
+      return { result, action };
+    });
+    await expect
+      .poll(
+        () =>
+          (
+            shadowOf().querySelector(
+              '[data-hud-retry]',
+            ) as HTMLButtonElement | null
+          )?.hidden,
+      )
+      .toBe(false);
+    expect(shadowOf().textContent).toContain('Failed at 1');
+    expect(
+      (shadowOf().querySelector('[data-hud-view]') as HTMLButtonElement).hidden,
+    ).toBe(false);
+    (shadowOf().querySelector('[data-hud-more]') as HTMLButtonElement).click();
+    expect(
+      (shadowOf().querySelector('[data-hud-more-menu]') as HTMLElement).hidden,
+    ).toBe(false);
+    (
+      shadowOf().querySelector('[data-hud-more-close]') as HTMLButtonElement
+    ).click();
+    const done = await pending;
+    expect(done.result.status).toBe('fail');
+    expect(done.action).toBe('close');
     hud.destroy();
   });
 });

@@ -36,7 +36,15 @@ for (const viewport of [
     });
 
     await page.getByRole('button', { name: 'Stop' }).click();
-    await expect(page.getByText('Finished')).toBeVisible();
+    // Watch Fanny work is a Run All batch. Flutter returns to the runner
+    // and shows the summary; the HUD comes down with that handoff.
+    await expect(
+      page.getByRole('heading', { name: 'Run All summary' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-fanny-hud]')).toHaveJSProperty(
+      'hidden',
+      true,
+    );
     await expect(page.getByTestId('demoLaunchBusy')).toHaveCount(0);
   });
 }

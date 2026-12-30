@@ -32,10 +32,35 @@ export type CreateFlowRunnerPageOptions = {
   onRecord?: () => void;
 };
 
+export type FlowRunnerOutcome = 'passed' | 'failed' | 'blocked' | 'stopped';
+
+export type FlowRunnerRunResult = {
+  id: string;
+  name: string;
+  outcome: FlowRunnerOutcome;
+  stepTotal: number;
+  failedStepName?: string;
+  message?: string;
+  durationMs?: number;
+};
+
+export type FlowRunnerSummary = {
+  results: FlowRunnerRunResult[];
+  elapsedMs: number;
+  stoppedAfter?: number;
+  total: number;
+};
+
 export type FlowRunnerPage = {
   readonly enabled: boolean;
   open(): void;
   close(): void;
+  /** Remember the last result so Passed / Failed filters and row state update. */
+  recordResults(results: FlowRunnerRunResult[]): void;
+  /** Flutter Run All summary dialog, shown after a batch returns to the list. */
+  showRunAllSummary(summary: FlowRunnerSummary): void;
+  /** Open one flow's detail, matching Flutter View results. */
+  showFlow(id: string): void;
   destroy(): void;
 };
 
@@ -339,6 +364,32 @@ footer.dock {
 .detail-foot {
   padding: 10px 12px; color: var(--muted); font-size: 12px;
 }
+.row-outcome { margin-left: auto; font-size: 11px; font-weight: 600; }
+.row-outcome.passed { color: var(--green); }
+.row-outcome.failed { color: var(--warm); }
+.summary-backdrop {
+  position: absolute; inset: 0; background: rgb(0 0 0 / 0.4);
+  display: grid; place-items: center; padding: 24px; z-index: 2;
+}
+.summary {
+  width: min(560px, 100%); background: var(--paper); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 20px;
+  max-height: min(80vh, 640px); overflow: auto;
+}
+.summary h2 { margin: 0 0 8px; font-size: 18px; }
+.summary p { margin: 0 0 12px; color: var(--muted-strong); }
+.summary li { margin: 0 0 6px; }
+.summary .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.summary button {
+  min-height: 36px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink); cursor: pointer;
+}
+.summary button.primary { background: var(--blue); color: var(--paper); border-color: var(--blue); }
+.notice {
+  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: 6px;
+  font-size: 13px; z-index: 3;
+}
 `;
 
 const ICONS = {
@@ -359,11 +410,24 @@ const ICONS = {
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
+function formatElapsed(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  if (seconds >= 60) {
+    const minutes = Math.floor(seconds / 60);
+    return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+  }
+  if (seconds > 0) return `${seconds}s`;
+  return `${Math.round(ms)} ms`;
+}
+
 function disabledPage(): FlowRunnerPage {
   return {
     enabled: false,
     open() {},
     close() {},
+    recordResults() {},
+    showRunAllSummary() {},
+    showFlow() {},
     destroy() {},
   };
 }
@@ -396,6 +460,9 @@ export function createFlowRunnerPage(
   const included = new Map<string, boolean>();
   let headerMenu = false;
   let dockMenu = false;
+  const outcomes = new Map<string, FlowRunnerOutcome>();
+  let summaryHtml = '';
+  let noticeTimer: number | undefined;
 
   const hostLabel = options.hostLabel ?? 'Host';
 
@@ -454,8 +521,12 @@ export function createFlowRunnerPage(
       if (!opts.ignoreLayer && layer !== 'all' && flow.layer !== layer) {
         return false;
       }
-      if (!opts.ignoreOutcome && outcome === 'notRun') return true;
-      if (!opts.ignoreOutcome && outcome) return false;
+      if (!opts.ignoreOutcome && outcome) {
+        const recorded = outcomes.get(flow.id);
+        if (outcome === 'notRun') return recorded == null;
+        if (outcome === 'passed') return recorded === 'passed';
+        if (outcome === 'failed') return recorded === 'failed';
+      }
       return true;
     });
 
@@ -510,7 +581,13 @@ export function createFlowRunnerPage(
         ? base.length
         : base.filter((flow) => flow.layer === id).length;
     };
-    const notRun = chipPool.length;
+    const passedCount = chipPool.filter(
+      (flow) => outcomes.get(flow.id) === 'passed',
+    ).length;
+    const failedCount = chipPool.filter(
+      (flow) => outcomes.get(flow.id) === 'failed',
+    ).length;
+    const notRun = chipPool.filter((flow) => !outcomes.has(flow.id)).length;
     const inView = domainFlows();
     const visible = filtered();
     const runnable = listOrder(visible).filter((flow) => isIncluded(flow));
@@ -560,8 +637,8 @@ export function createFlowRunnerPage(
             }
             <div class="outcomes" data-runner-outcomes>
               ${outcomeChip('All', chipPool.length, null, 'var(--muted-strong)')}
-              ${outcomeChip('Passed', 0, 'passed', 'var(--green)')}
-              ${outcomeChip('Failed', 0, 'failed', 'var(--warm)')}
+              ${outcomeChip('Passed', passedCount, 'passed', 'var(--green)')}
+              ${outcomeChip('Failed', failedCount, 'failed', 'var(--warm)')}
               ${outcomeChip('Not run', notRun, 'notRun', 'var(--muted)')}
             </div>
           </div>
@@ -606,6 +683,7 @@ export function createFlowRunnerPage(
               }
               const flow = entry.flow;
               const steps = flow.steps?.length ?? 0;
+              const recorded = outcomes.get(flow.id);
               const tags = [
                 flow.layer === 'ui'
                   ? '<span class="tag">UI</span>'
@@ -616,6 +694,9 @@ export function createFlowRunnerPage(
                   : '',
                 flow.host
                   ? `<span class="tag host">${escapeHtml(hostLabel)}</span>`
+                  : '',
+                recorded
+                  ? `<span class="row-outcome ${recorded === 'passed' ? 'passed' : 'failed'}">${recorded === 'passed' ? 'Passed' : 'Failed'}</span>`
                   : '',
               ].join('');
               return `<div class="row ${selectedId === flow.id ? 'selected' : ''}" data-flow="${escapeHtml(flow.id)}">
@@ -659,7 +740,8 @@ export function createFlowRunnerPage(
           <p class="caption">${escapeHtml(caption)}</p>
         </footer>
       </div>
-      <div class="detail-pane" data-runner-detail>${detail}</div>`;
+      <div class="detail-pane" data-runner-detail>${detail}</div>
+      ${summaryHtml}`;
 
     if (searchOpen) {
       const input = shadow.querySelector(
@@ -762,8 +844,24 @@ export function createFlowRunnerPage(
 
   shadow.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
+    if (target.closest('[data-runner-summary-close]')) {
+      summaryHtml = '';
+      render();
+      return;
+    }
+    if (target.closest('[data-runner-summary-copy]')) {
+      const text = summaryHtml.includes('data-copy')
+        ? ((shadow.querySelector('[data-copy]') as HTMLElement | null)?.dataset
+            .copy ?? '')
+        : '';
+      void doc.defaultView?.navigator.clipboard?.writeText(text);
+      const failed = summaryHtml.includes('Copy failures');
+      showNotice(failed ? 'Failures copied' : 'Summary copied');
+      return;
+    }
     if (target.closest('[data-runner-back]')) {
       close();
+      if (history.state?.route === 'runner') history.back();
       return;
     }
     if (target.closest('[data-runner-search]')) {
@@ -892,12 +990,104 @@ export function createFlowRunnerPage(
   };
   doc.defaultView?.addEventListener('resize', onResize);
 
+  const showNotice = (title: string): void => {
+    shadow.querySelector('[data-runner-notice]')?.remove();
+    const notice = doc.createElement('div');
+    notice.className = 'notice';
+    notice.dataset.runnerNotice = '';
+    notice.textContent = title;
+    shadow.append(notice);
+    if (noticeTimer) doc.defaultView?.clearTimeout(noticeTimer);
+    noticeTimer = doc.defaultView?.setTimeout(() => notice.remove(), 2000);
+  };
+
   return {
     enabled: true,
     open,
     close,
+    recordResults(results) {
+      for (const result of results) outcomes.set(result.id, result.outcome);
+      if (!host.hidden) render();
+    },
+    showFlow(id) {
+      selectedId = id;
+      summaryHtml = '';
+      host.hidden = false;
+      render();
+    },
+    showRunAllSummary(summary) {
+      const passed = summary.results.filter(
+        (row) => row.outcome === 'passed',
+      ).length;
+      const failed = summary.results.filter(
+        (row) => row.outcome === 'failed',
+      ).length;
+      const blocked = summary.results.filter(
+        (row) => row.outcome === 'blocked',
+      ).length;
+      const failures = summary.results.filter(
+        (row) => row.outcome !== 'passed',
+      );
+      const stopped = summary.results.some((row) => row.outcome === 'stopped');
+      const verdict =
+        failed === 0 && blocked === 0 && !stopped
+          ? 'All passed'
+          : failed > 0
+            ? `${failed} failed`
+            : stopped
+              ? 'Stopped'
+              : `${blocked} blocked`;
+      const flowWord = summary.results.length === 1 ? 'flow' : 'flows';
+      const copy = [
+        'Run All summary',
+        summary.stoppedAfter != null
+          ? `Stopped after ${summary.stoppedAfter} of ${summary.total}`
+          : '',
+        `Passed ${passed} · Failed ${failed} · Blocked ${blocked}`,
+        `Elapsed ${formatElapsed(summary.elapsedMs)}`,
+        '',
+        ...summary.results.map((row) => {
+          const label = row.outcome.toUpperCase();
+          return `[${label}] ${row.name} (${row.stepTotal} steps)`;
+        }),
+      ]
+        .filter((line, index, lines) => line !== '' || lines[index - 1] !== '')
+        .join('\n');
+      const failCopy = failures
+        .map(
+          (row) =>
+            `${row.name}: ${[row.failedStepName, row.message].filter(Boolean).join(' · ')}`,
+        )
+        .join('\n');
+      const copyLabel = failures.length ? 'Copy failures' : 'Copy summary';
+      summaryHtml = `<div class="summary-backdrop" data-runner-summary>
+        <div class="summary" role="dialog" aria-labelledby="run-all-summary">
+          <h2 id="run-all-summary">Run All summary</h2>
+          <p class="verdict">${escapeHtml(verdict)} · ${escapeHtml(formatElapsed(summary.elapsedMs))} · ${summary.results.length} ${flowWord}</p>
+          <p>${passed} passed · ${failed} failed · ${blocked} blocked</p>
+          <ul>${summary.results
+            .map((row) => {
+              const steps =
+                row.stepTotal === 1 ? '1 step' : `${row.stepTotal} steps`;
+              const detail =
+                row.outcome === 'passed'
+                  ? ''
+                  : ` · ${escapeHtml([row.failedStepName, row.message].filter(Boolean).join(' · '))}`;
+              return `<li>${escapeHtml(row.name)} · ${steps}${detail}</li>`;
+            })
+            .join('')}</ul>
+          <div class="actions">
+            <button type="button" data-runner-summary-copy data-copy="${escapeHtml(failures.length ? failCopy : copy)}">${copyLabel}</button>
+            <button type="button" class="primary" data-runner-summary-close>Close</button>
+          </div>
+        </div>
+      </div>`;
+      host.hidden = false;
+      render();
+    },
     destroy() {
       doc.defaultView?.removeEventListener('resize', onResize);
+      if (noticeTimer) doc.defaultView?.clearTimeout(noticeTimer);
       host.remove();
     },
   };

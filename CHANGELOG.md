@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Example: Field desk behavior matches Flutter for Record, runner return
+  and Run All summary, browser Back on the runner, Fanny ask/confirm
+  dialogs, login focus, inbox swipe, and board drop. The HUD running bar
+  is Pause and Stop, Run All shows the batch badge, a failed run stays up
+  with Failed at N plus Retry, Continue, View results, and Close, and
+  Schedule Enter books the visit
 - CI: the Browser flows job caches Playwright browsers, retries a stalled
   Chromium and WebKit install, and stops the install after 8 minutes
 - Example: Field desk UI and host catalog match Flutter — login spacing,

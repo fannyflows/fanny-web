@@ -36,6 +36,8 @@ export type FlowRunResult = {
   vars: Record<string, unknown>;
   error?: string;
   durationMs: number;
+  /** `$timestamp` used for this run, so a retry can keep it. */
+  timestamp: string;
 };
 
 /** Context passed to action handlers. */
@@ -132,4 +134,13 @@ export type RunFlowOptions = {
   catalog?: FannyCatalog;
   /** Override pace for this run only. */
   pace?: UiFlowPace;
+  /**
+   * Resume at this step. Steps before it must be passed in `priorSteps`
+   * so `$vars` and `$steps` stay intact. Matches Flutter `runFlowFrom`.
+   */
+  startIndex?: number;
+  /** Results to keep when resuming. Skipped tail steps are omitted. */
+  priorSteps?: StepRunResult[];
+  /** Reuse the `$timestamp` from the run being continued. */
+  timestamp?: string;
 };

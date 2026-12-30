@@ -1,4 +1,5 @@
 import { createFlowRunnerPage } from '../../../src/index.js';
+import type { FlowRunResult } from '../../../src/index.js';
 import {
   hideLaunchBusy,
   mountApp,
@@ -35,6 +36,12 @@ declare global {
   }
 }
 
+function outcomeOf(result: FlowRunResult): 'passed' | 'failed' | 'stopped' {
+  if (result.status === 'pass') return 'passed';
+  if (result.status === 'cancelled') return 'stopped';
+  return 'failed';
+}
+
 if (isFannyEnabled()) {
   const start = async () => {
     const {
@@ -43,7 +50,8 @@ if (isFannyEnabled()) {
       runFlowIds,
       pauseExampleHud,
       setExamplePace,
-      exampleRecorder,
+      beginExampleRecording,
+      dismissExampleHud,
     } = await import('./run-flows.js');
     window.fannyExample = {
       runAll: runSampleFlows,
@@ -73,25 +81,101 @@ if (isFannyEnabled()) {
         }));
       },
       onRun: (ids) => {
-        void runFlowIds(ids);
+        if (history.state?.route === 'runner') {
+          history.replaceState(
+            { route: state.signedIn ? 'shell' : 'login' },
+            '',
+          );
+        }
+        void finishRun(ids, () => runFlowIds(ids));
       },
       onRecord: () => {
-        exampleRecorder()?.start();
+        beginExampleRecording();
       },
     });
+
+    const openRunner = () => {
+      if (history.state?.route !== 'runner') {
+        history.pushState({ route: 'runner' }, '');
+      }
+      runnerPage.open();
+    };
+
+    const finishRun = async (
+      ids: string[],
+      run: () => Promise<ExampleRunReport>,
+    ) => {
+      const started = Date.now();
+      const report = await run();
+      const catalog = fieldDeskCatalog();
+      const rows = report.results.map((result) => {
+        const flow = catalog.flows.find((item) => item.id === result.flow.id);
+        const failed = result.steps.find((step) => step.outcome === 'failed');
+        return {
+          id: result.flow.id,
+          name: flow?.name ?? result.flow.name,
+          outcome: outcomeOf(result),
+          stepTotal: result.steps.length,
+          failedStepName: failed?.stepName,
+          message: failed?.error ?? result.error,
+          durationMs: result.durationMs,
+        };
+      });
+      runnerPage.recordResults(rows);
+      const single = ids.length === 1;
+      const failed = report.results.some((result) => result.status === 'fail');
+      // Flutter keeps the HUD only while a failed single flow is waiting.
+      // Close leaves the app. View results reopens that flow. A pass, a
+      // stop, and every batch return to the runner with the summary.
+      if (report.viewResults && single) {
+        dismissExampleHud();
+        openRunner();
+        runnerPage.showFlow(ids[0]!);
+        return;
+      }
+      if (!single || !failed) {
+        dismissExampleHud();
+        openRunner();
+        runnerPage.showRunAllSummary({
+          results: rows,
+          elapsedMs: Date.now() - started,
+          total: ids.length,
+          stoppedAfter:
+            report.results.length < ids.length
+              ? report.results.length
+              : undefined,
+        });
+      }
+    };
+
     setWatchHandler(() => {
       showLaunchBusy();
       setExamplePace('follow');
-      void runSampleFlows().finally(() => hideLaunchBusy());
+      void finishRun(
+        fieldDeskCatalog()
+          .flows.filter((flow) => !flow.hidden && !flow.excludeFromRunAll)
+          .map((flow) => flow.id),
+        () => runSampleFlows(),
+      ).finally(() => hideLaunchBusy());
     });
     setRunAllHandler(() => {
       hideLaunchBusy();
-      void catalogReady.then(() => runnerPage.open());
+      void catalogReady.then(() => openRunner());
     });
     setBreakFlowHandler((flowId) => {
       showLaunchBusy();
       setExamplePace('follow');
-      void runOneFlow(flowId).finally(() => hideLaunchBusy());
+      void finishRun([flowId], () => runOneFlow(flowId)).finally(() =>
+        hideLaunchBusy(),
+      );
+    });
+    window.addEventListener('popstate', () => {
+      const host = document.querySelector(
+        '[data-fanny-runner]',
+      ) as HTMLElement | null;
+      if (host && !host.hidden && history.state?.route !== 'runner') {
+        runnerPage.close();
+      }
     });
     let pace = state.pace;
     subscribe(() => {

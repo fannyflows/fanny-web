@@ -7,6 +7,7 @@ import {
   type UiFlowPace,
 } from '../../../src/index.js';
 import { hideLaunchBusy, resolveL10n } from './app.js';
+import { askPrompt, confirmPrompt } from './prompt.js';
 import {
   fieldDeskCatalog,
   refreshHostCatalog,
@@ -19,6 +20,8 @@ import { resetToHome, state } from './state.js';
 
 export type ExampleRunReport = {
   results: FlowRunResult[];
+  /** Set when the failed HUD's View results action opened the runner. */
+  viewResults?: boolean;
 };
 
 let hud: FannyHud | undefined;
@@ -41,6 +44,7 @@ function exampleHud(): FannyHud {
   if (!hud) {
     hud = createHud({
       enabled: true,
+      recorder: true,
       pace: state.pace,
       paceControl: true,
       paceTimings: shortTimings(),
@@ -72,6 +76,8 @@ async function runFlows(ids: string[]): Promise<ExampleRunReport> {
       paceGate: (signal) => overlay.waitPaceGate(signal),
       dom: {
         resolveL10n,
+        confirm: (info) => confirmPrompt(info),
+        ask: (info) => askPrompt(info),
         captureScreenshot: async () => {
           const shot = await captureFieldDesk();
           return { bytes: shot.bytes, dataUrl: shot.dataUrl };
@@ -88,14 +94,52 @@ async function runFlows(ids: string[]): Promise<ExampleRunReport> {
     const pending = overlay.run(async (signal) => {
       hideLaunchBusy();
       const results: FlowRunResult[] = [];
-      for (const id of ids) {
+      const batch = ids.length > 1;
+      let passed = 0;
+      let viewResults = false;
+      for (let index = 0; index < ids.length; index++) {
+        const id = ids[index]!;
         if (signal.aborted) break;
+        overlay.setBatch(batch ? { index, total: ids.length, passed } : null);
         resetToHome();
-        const result = await runner.runFlow(id, { catalog, signal });
+        let result = await runner.runFlow(id, { catalog, signal });
+        // A failed single flow stays on the HUD. Flutter offers Retry,
+        // Continue, Rerun, View results, and Close until the run leaves.
+        while (!batch && result.status === 'fail' && !signal.aborted) {
+          const action = await overlay.awaitRecovery();
+          if (action === 'close') break;
+          if (action === 'view') {
+            viewResults = true;
+            break;
+          }
+          if (action === 'rerun') {
+            resetToHome();
+            overlay.prepareResume([]);
+            result = await runner.runFlow(id, { catalog, signal });
+            continue;
+          }
+          const failedAt = result.steps.findIndex(
+            (step) => step.outcome === 'failed' || step.outcome === 'blocked',
+          );
+          if (failedAt < 0) break;
+          const startIndex = action === 'retry' ? failedAt : failedAt + 1;
+          const priorSteps = result.steps.slice(0, startIndex);
+          overlay.prepareResume(priorSteps);
+          result = await runner.runFlow(id, {
+            catalog,
+            signal,
+            seed: result.seed,
+            timestamp: result.timestamp,
+            startIndex,
+            priorSteps,
+          });
+        }
         results.push(result);
+        if (result.status === 'pass') passed += 1;
         if (signal.aborted || result.status === 'cancelled') break;
       }
-      return { results };
+      overlay.setBatch(null);
+      return { results, viewResults };
     });
     hideLaunchBusy();
     return await pending;
@@ -118,6 +162,14 @@ export async function runFlowIds(ids: string[]): Promise<ExampleRunReport> {
 
 export function exampleRecorder() {
   return exampleHud().recorder;
+}
+
+export function beginExampleRecording(): void {
+  exampleHud().beginRecording();
+}
+
+export function dismissExampleHud(): void {
+  exampleHud().dismiss();
 }
 
 export async function runOneFlow(flowId: string): Promise<ExampleRunReport> {

@@ -60,18 +60,17 @@ test('shows the HUD while a Field desk flow runs', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Step', exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Step', exact: true }).click();
   await page.getByRole('button', { name: 'Resume' }).click();
   const report = await pending;
   expect(report.results[0]!.status).toBe('pass');
-  await expect(page.getByText('Finished')).toBeVisible();
+  await expect(page.getByText(/Passed \(\d+ steps\)/)).toBeVisible();
   expect(JSON.stringify(report.results[0]!.steps)).not.toContain('field-note');
 });
 
-test('Pause, Step, and Stop finish the run on a phone viewport', async ({
+test('Pause and Stop finish the run on a phone viewport', async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -84,7 +83,9 @@ test('Pause, Step, and Stop finish the run on a phone viewport', async ({
   await page.waitForFunction(() => Boolean(window.fannyExample));
 
   await page.evaluate(() => {
-    window.fannyExample!.setPace('fast');
+    // Follow keeps the run open long enough to tap Stop after Resume.
+    // Fast can finish the host smoke flow before that tap.
+    window.fannyExample!.setPace('follow');
     window.fannyExample!.pause();
   });
   const pending = page.evaluate(() => window.fannyExample!.runFlow('smoke'));
@@ -120,15 +121,14 @@ test('Pause, Step, and Stop finish the run on a phone viewport', async ({
   expect(Number.parseFloat(layout.paddingBottom)).toBeGreaterThan(0);
   expect(layout.narrationDisplay).toBe('none');
 
-  await page.getByRole('button', { name: 'Step', exact: true }).tap();
-  await expect(hud).toContainText('✓');
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).tap();
 
   const report = await pending;
   expect(report.results).toHaveLength(1);
   expect(report.results[0]!.status).toBe('cancelled');
 
-  await expect(hud).toContainText('Finished');
+  await expect(hud).toContainText('Cancelled');
   const close = hud.locator('[data-hud-close]');
   await expect(close).toBeVisible();
   await close.tap();
@@ -191,7 +191,7 @@ test('runs the Field desk smoke flow', async ({ page }, testInfo) => {
     expect(passwordStep.result.text).toBe('***');
   }
   expect(JSON.stringify(report.results[0]!.steps)).not.toContain('field-note');
-  await expect(page.getByText('Finished')).toBeVisible();
+  await expect(page.getByText(/Passed \(\d+ steps\)/)).toBeVisible();
 });
 
 test('expanded steps and tools keep the HUD bar on the visual viewport', async ({
@@ -312,9 +312,9 @@ test('demo pace shows intermediate steps before Finished', async ({
   expect(structure.opacity).toMatch(/rgba\(26,\s*26,\s*26,\s*0\.92/);
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('button', { name: 'Toggle list' }).click();
-  await expect(page.getByText('Finished')).toHaveCount(0);
+  await expect(page.getByText(/Passed \(\d+ steps\)/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Resume' }).click();
   const report = await pending;
   expect(report.results[0]!.status).toBe('pass');
-  await expect(page.getByText('Finished')).toBeVisible();
+  await expect(page.getByText(/Passed \(\d+ steps\)/)).toBeVisible();
 });

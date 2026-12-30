@@ -18,14 +18,17 @@ import type {
 } from '../runner/types.js';
 import type { FannyFlow, FannyStep } from '../types.js';
 import {
+  iconAssessment,
   iconCheck,
   iconCircle,
   iconClose,
   iconExpandLess,
   iconExpandMore,
+  iconMore,
   iconPause,
   iconPlay,
-  iconStep,
+  iconRefresh,
+  iconReplay,
   iconStop,
   iconTune,
   setIcon,
@@ -69,6 +72,9 @@ export type CreateHudOptions = {
   demoLoop?: boolean;
 };
 
+export type HudRecoveryAction =
+  'retry' | 'continue' | 'rerun' | 'view' | 'close';
+
 export type FannyHud = {
   readonly enabled: boolean;
   readonly hooks: RunnerHooks;
@@ -84,8 +90,24 @@ export type FannyHud = {
   resume(): void;
   step(): void;
   stop(): void;
+  /**
+   * Run All position shown on the bar, matching Flutter's batch badge
+   * (`1/N`) and passed tally. Pass `null` for a single-flow run.
+   */
+  setBatch(
+    progress: { index: number; total: number; passed: number } | null,
+  ): void;
   /** Hide the HUD after a run. Available when the runner is idle. */
   dismiss(): void;
+  /** Show the recorder chip and start capturing taps and typing. */
+  beginRecording(): void;
+  /**
+   * Keep a failed bar up until Retry, Continue, Rerun, View results, or
+   * Close. Matches the Flutter error actions on `UiFlowHud`.
+   */
+  awaitRecovery(): Promise<HudRecoveryAction>;
+  /** Drop the finished summary and seed the step list before a resumed run. */
+  prepareResume(steps: StepRunResult[]): void;
   destroy(): void;
   /** Present when `recorder` is true. */
   recorder?: HudRecorder;
@@ -159,9 +181,16 @@ export function createHud(options: CreateHudOptions): FannyHud {
   let collapsedByPause = false;
   let currentStepIndex = 0;
   let currentStepTotal = 0;
+  let awaitingRecovery = false;
+  let moreOpen = false;
+  let recoveryResolve: ((action: HudRecoveryAction) => void) | undefined;
+  let lastRun: FlowEndEvent['result'] | undefined;
+  let copyNoticeTimer: ReturnType<typeof setTimeout> | undefined;
   let currentFlow: FannyFlow | undefined;
   let currentStepLabel = '';
   let liveCaptionText = '';
+  let stopping = false;
+  let batch: { index: number; total: number; passed: number } | null = null;
   /** After a drag, pin the host by its bottom edge so expand grows upward. */
   let dragOrigin: { left: number; bottom: number } | undefined;
 
@@ -201,18 +230,26 @@ export function createHud(options: CreateHudOptions): FannyHud {
       return `Passed (${steps} steps)`;
     }
     if (status === 'cancelled') return 'Cancelled';
+    const failedAt = results.findIndex((step) => step.outcome === 'failed');
+    if (failedAt >= 0) return `Failed at ${failedAt + 1}`;
     return 'Finished';
   };
 
   const render = (): void => {
-    const showingSummary = !running && flowSummaries.length > 0;
+    const showingSummary =
+      awaitingRecovery || (!running && flowSummaries.length > 0);
+    const failedSummary =
+      showingSummary && batchStatus(flowSummaries) === 'fail';
+    const recovering = awaitingRecovery && failedSummary;
     const narrow = isNarrow(doc);
     const flowName = ui.flow.dataset.name || '—';
     const action = ui.action.dataset.value || '—';
 
     if (showingSummary) {
-      ui.flow.textContent = 'Finished';
-      ui.flow.dataset.name = 'Finished';
+      const summaryName =
+        flowSummaries.length === 1 ? flowSummaries[0]!.name : 'Finished';
+      ui.flow.textContent = summaryName;
+      ui.flow.dataset.name = summaryName;
       ui.badge.textContent =
         flowSummaries.length === 1 ? '1 flow' : `${flowSummaries.length} flows`;
       ui.badge.hidden = false;
@@ -240,18 +277,27 @@ export function createHud(options: CreateHudOptions): FannyHud {
         currentStepTotal > 0
           ? `${Math.min(currentStepIndex + 1, currentStepTotal)}/${currentStepTotal}`
           : '';
-      // Flutter batch badge needs n/total; without a batch API, keep the
-      // step counter in the title line so the name is not crushed.
-      ui.badge.hidden = true;
+      if (batch && batch.total > 0) {
+        ui.badge.textContent = `${batch.index + 1}/${batch.total}`;
+        ui.badge.hidden = false;
+      } else {
+        ui.badge.hidden = true;
+      }
       // Single ellipsis line: name · N/M · detail (Flutter `_HudLiveStatus`).
       ui.progressText.textContent = progress ? ` · ${progress}` : '';
       ui.progressText.hidden = !progress;
       const stepLabel = currentStepLabel || action;
       let detail = '';
-      if (paused) detail = 'Paused';
+      if (stopping) detail = 'Stopping…';
+      else if (paused) detail = 'Paused';
       else if (stepLabel && stepLabel !== '—') detail = stepLabel;
-      if (!paused && currentPace === 'fast' && running && detail) {
+      if (!stopping && !paused && currentPace === 'fast' && running && detail) {
         detail = `Fast · ${detail}`;
+      }
+      if (batch && batch.passed > 0) {
+        detail = detail
+          ? `${detail} · ${batch.passed} passed`
+          : `${batch.passed} passed`;
       }
       // On narrow bars Flutter drops the trailing detail to avoid double truncation.
       if (detail && !narrow) {
@@ -291,17 +337,24 @@ export function createHud(options: CreateHudOptions): FannyHud {
     ui.pause.title = paused ? 'Resume' : 'Pause';
     setIcon(ui.pause, paused ? iconPlay : iconPause);
     ui.pause.hidden = showingSummary;
-    ui.step.disabled = !running;
-    ui.step.hidden = showingSummary;
-    setIcon(ui.step, iconStep);
-    ui.stop.disabled = !running;
+    ui.stop.disabled = !running || stopping;
     ui.stop.hidden = showingSummary;
     setIcon(ui.stop, iconStop);
-    // Finished chrome: hide Tools / chevron on narrow so Close stays on-screen.
-    ui.tools.hidden = showingSummary || !showPace;
+    setIcon(ui.retry, iconRefresh);
+    setIcon(ui.view, iconAssessment);
+    setIcon(ui.more, iconMore);
+    setIcon(ui.rerun, iconReplay);
+    // Finished chrome keeps Tools, matching Flutter. Narrow still hides the
+    // chevron so the trailing actions stay on screen.
+    ui.tools.hidden = !showPace;
     ui.chevron.hidden = showingSummary && narrow;
-    ui.close.hidden = !showingSummary;
-    ui.close.disabled = !showingSummary;
+    ui.retry.hidden = !recovering;
+    ui.view.hidden = !recovering;
+    ui.more.hidden = !recovering;
+    ui.rerun.hidden = !(showingSummary && !failedSummary && awaitingRecovery);
+    ui.moreMenu.hidden = !(recovering && moreOpen);
+    ui.close.hidden = !showingSummary || recovering;
+    ui.close.disabled = ui.close.hidden;
     ui.close.classList.toggle('text-btn', showingSummary && narrow);
     if (showingSummary && narrow) {
       ui.close.textContent = 'Close';
@@ -329,7 +382,11 @@ export function createHud(options: CreateHudOptions): FannyHud {
       }
     }
     if (recorder && ui.record && ui.json && ui.suggestions && ui.accept) {
-      ui.recorder.hidden = false;
+      // Flutter shows the recording chip only while a recording is open.
+      // The idle Record button stays available before a run starts.
+      const idleRecorder =
+        !running && !awaitingRecovery && flowSummaries.length === 0;
+      ui.recorder.hidden = !(recorder.recording || idleRecorder);
       ui.record.textContent = recorder.recording ? 'Stop recording' : 'Record';
       ui.json.value = recorder.catalogJson();
       const suggested = recorder.suggestions();
@@ -507,6 +564,8 @@ export function createHud(options: CreateHudOptions): FannyHud {
       setNarration(null);
       ui.status.dataset.final = event.result.status;
       results = event.result.steps;
+      lastRun = event.result;
+      currentFlow = event.result.flow;
       flowSummaries = [
         ...flowSummaries,
         {
@@ -521,14 +580,53 @@ export function createHud(options: CreateHudOptions): FannyHud {
     },
   };
 
+  const finishRecovery = (action: HudRecoveryAction): void => {
+    if (!awaitingRecovery && !recoveryResolve) return;
+    awaitingRecovery = false;
+    moreOpen = false;
+    const resolve = recoveryResolve;
+    recoveryResolve = undefined;
+    if (action === 'close' || action === 'view') {
+      running = false;
+      host.hidden = true;
+      applyHostChrome(host, false, dragOrigin);
+      clearPageInset();
+    }
+    render();
+    resolve?.(action);
+  };
+
   const onPause = () => {
     if (paused) hud.resume();
     else hud.pause();
   };
   bindPress(ui.pause, onPause);
-  bindPress(ui.step, () => hud.step());
   bindPress(ui.stop, () => hud.stop());
-  bindPress(ui.close, () => hud.dismiss());
+  bindPress(ui.close, () => {
+    if (awaitingRecovery) finishRecovery('close');
+    else hud.dismiss();
+  });
+  bindPress(ui.retry, () => finishRecovery('retry'));
+  bindPress(ui.view, () => finishRecovery('view'));
+  bindPress(ui.rerun, () => finishRecovery('rerun'));
+  bindPress(ui.more, () => {
+    moreOpen = !moreOpen;
+    render();
+  });
+  bindPress(ui.continueFrom, () => finishRecovery('continue'));
+  bindPress(ui.rerunMenu, () => finishRecovery('rerun'));
+  bindPress(ui.copyFailure, () => {
+    moreOpen = false;
+    const report = failureReport(lastRun);
+    if (report) {
+      void doc.defaultView?.navigator.clipboard?.writeText(report);
+      setNarration('Failure report copied');
+      if (copyNoticeTimer) clearTimeout(copyNoticeTimer);
+      copyNoticeTimer = setTimeout(() => setNarration(null), 2000);
+    }
+    render();
+  });
+  bindPress(ui.moreClose, () => finishRecovery('close'));
   bindPress(ui.tools, () => {
     toolsOpen = !toolsOpen;
     if (toolsOpen) {
@@ -700,12 +798,15 @@ export function createHud(options: CreateHudOptions): FannyHud {
     },
     async run(work) {
       controller = new AbortController();
+      awaitingRecovery = false;
+      moreOpen = false;
       results = [];
       flowSummaries = [];
       currentFlow = undefined;
       currentStepLabel = '';
       expanded = !isNarrow(doc);
       running = true;
+      stopping = false;
       host.hidden = false;
       applyHostChrome(host, true, dragOrigin);
       ui.status.dataset.final = '';
@@ -730,6 +831,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
         return value;
       } finally {
         running = false;
+        stopping = false;
         highlightTarget = undefined;
         controller = undefined;
         ui.action.dataset.value = '';
@@ -774,9 +876,14 @@ export function createHud(options: CreateHudOptions): FannyHud {
       release();
       render();
     },
+    setBatch(progress) {
+      batch = progress;
+      render();
+    },
     stop() {
       paused = false;
       stepOnce = false;
+      stopping = true;
       // Stop unhides Close in the same slot; swallow only the next click
       // that lands on Close (ghost click from this tap).
       const swallow = (event: Event) => {
@@ -795,12 +902,55 @@ export function createHud(options: CreateHudOptions): FannyHud {
       release();
       render();
     },
+    awaitRecovery() {
+      if (flowSummaries.length === 0) return Promise.resolve('close');
+      awaitingRecovery = true;
+      moreOpen = false;
+      render();
+      return new Promise((resolve) => {
+        recoveryResolve = resolve;
+        const signal = controller?.signal;
+        if (!signal) return;
+        if (signal.aborted) {
+          finishRecovery('close');
+          return;
+        }
+        signal.addEventListener(
+          'abort',
+          () => {
+            if (awaitingRecovery) finishRecovery('close');
+          },
+          { once: true },
+        );
+      });
+    },
+    prepareResume(steps) {
+      results = [...steps];
+      flowSummaries = [];
+      awaitingRecovery = false;
+      moreOpen = false;
+      running = true;
+      host.hidden = false;
+      render();
+    },
     dismiss() {
-      if (running) return;
+      if (running && !awaitingRecovery) return;
+      if (awaitingRecovery) {
+        finishRecovery('close');
+        return;
+      }
       host.hidden = true;
       applyHostChrome(host, false, dragOrigin);
       clearPageInset();
       blurActive();
+    },
+    beginRecording() {
+      if (!recorder || running) return;
+      if (!recorder.recording) recorder.start();
+      host.hidden = false;
+      applyHostChrome(host, true, dragOrigin);
+      clampOpenPanels(host, shadow);
+      render();
     },
     recorder,
     destroy() {
@@ -846,6 +996,47 @@ export function createHud(options: CreateHudOptions): FannyHud {
   return hud;
 }
 
+function failureReport(result: FlowEndEvent['result'] | undefined): string {
+  if (!result) return '';
+  const indexes = result.steps
+    .map((step, index) =>
+      step.outcome === 'failed' || step.outcome === 'blocked' ? index : -1,
+    )
+    .filter((index) => index >= 0);
+  if (indexes.length === 0) return '';
+  const lines = [
+    'Fanny flow failure. Fix this step.',
+    '',
+    `Flow: ${result.flow.name}`,
+    `id: ${result.flow.id}`,
+    `layer: ${result.flow.layer} · domain: ${result.flow.domain}`,
+    `seed: ${result.seed}`,
+    '',
+  ];
+  for (const index of indexes) {
+    const step = result.flow.steps[index];
+    const recorded = result.steps[index];
+    if (!step || !recorded) continue;
+    lines.push(
+      `Step ${index + 1}/${result.flow.steps.length} · ${recorded.outcome}`,
+      `id: ${step.id}`,
+      `name: ${step.name}`,
+      `action: ${step.action}`,
+    );
+    if (recorded.error) {
+      lines.push('', 'Error:', recorded.error);
+    }
+    lines.push('');
+  }
+  lines.push('Trace:');
+  for (let i = 0; i < result.flow.steps.length; i++) {
+    const name = result.flow.steps[i]?.name ?? '';
+    const outcome = result.steps[i]?.outcome ?? 'not run';
+    lines.push(`${i + 1}. ${name} — ${outcome}`);
+  }
+  return lines.join('\n').trimEnd();
+}
+
 function disabledHud(): FannyHud {
   return {
     enabled: false,
@@ -863,7 +1054,13 @@ function disabledHud(): FannyHud {
     resume() {},
     step() {},
     stop() {},
+    setBatch() {},
     dismiss() {},
+    beginRecording() {},
+    awaitRecovery() {
+      return Promise.resolve('close');
+    },
+    prepareResume() {},
     destroy() {},
   };
 }
@@ -1280,6 +1477,8 @@ function styleSheet(doc: Document): HTMLStyleElement {
       -webkit-overflow-scrolling: touch;
     }
     .bar {
+      position: relative;
+      z-index: 3;
       flex: 0 0 auto;
       box-sizing: border-box;
       display: flex;
@@ -1288,7 +1487,7 @@ function styleSheet(doc: Document): HTMLStyleElement {
       border: 1px solid ${HudColors.line};
       background: ${OVERLAY_BG};
       box-shadow: 0 2px 8px rgba(26, 26, 26, 0.16);
-      overflow: hidden;
+      overflow: visible;
     }
     .bar-row {
       display: flex;
@@ -1408,6 +1607,30 @@ function styleSheet(doc: Document): HTMLStyleElement {
       outline-offset: 2px;
     }
     .icon-btn:disabled { opacity: 0.45; cursor: default; }
+    .more-wrap { position: relative; }
+    .more-menu {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 6px);
+      z-index: 4;
+      min-width: 196px;
+      padding: 6px 0;
+      border-radius: 8px;
+      background: #1f2937;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+      z-index: 2;
+    }
+    .more-menu button {
+      display: block;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: #f8fafc;
+      text-align: left;
+      padding: 8px 14px;
+      font: 500 13px/1.3 ui-sans-serif, system-ui, sans-serif;
+      cursor: pointer;
+    }
     .icon-btn.text-btn {
       width: auto;
       min-width: ${HudMetrics.hitSize}px;
@@ -1570,8 +1793,19 @@ function panel(
           <div class="actions">
             <button type="button" class="icon-btn" data-hud-tools aria-label="Tools" title="Tools"></button>
             <button type="button" class="icon-btn" data-hud-pause aria-label="Pause" title="Pause"></button>
-            <button type="button" class="icon-btn" data-hud-step aria-label="Step" title="Step"></button>
             <button type="button" class="icon-btn" data-hud-stop aria-label="Stop" title="Stop"></button>
+            <button type="button" class="icon-btn" data-hud-retry hidden aria-label="Retry step" title="Retry step"></button>
+            <button type="button" class="icon-btn" data-hud-view hidden aria-label="View results" title="View results"></button>
+            <button type="button" class="icon-btn" data-hud-rerun hidden aria-label="Rerun flow from Home" title="Rerun flow from Home"></button>
+            <div class="more-wrap">
+              <button type="button" class="icon-btn" data-hud-more hidden aria-label="More actions" title="More actions"></button>
+              <div class="more-menu" data-hud-more-menu hidden>
+                <button type="button" data-hud-continue>Continue</button>
+                <button type="button" data-hud-rerun-menu>Rerun flow from Home</button>
+                <button type="button" data-hud-copy-failure>Copy failure report</button>
+                <button type="button" data-hud-more-close>Close</button>
+              </div>
+            </div>
             <button type="button" class="icon-btn text-btn" data-hud-details hidden>Details</button>
             <button type="button" class="icon-btn" data-hud-close hidden aria-label="Close" title="Close"></button>
           </div>
@@ -1625,12 +1859,28 @@ function bindUi(shadow: ShadowRoot) {
     tools: shadow.querySelector('[data-hud-tools]') as HTMLButtonElement,
     pace: shadow.querySelector('[data-hud-pace]') as HTMLElement | null,
     pause: shadow.querySelector('[data-hud-pause]') as HTMLButtonElement,
-    step: shadow.querySelector('[data-hud-step]') as HTMLButtonElement,
     stop: shadow.querySelector('[data-hud-stop]') as HTMLButtonElement,
     details: shadow.querySelector(
       '[data-hud-details]',
     ) as HTMLButtonElement | null,
     close: shadow.querySelector('[data-hud-close]') as HTMLButtonElement,
+    retry: shadow.querySelector('[data-hud-retry]') as HTMLButtonElement,
+    view: shadow.querySelector('[data-hud-view]') as HTMLButtonElement,
+    rerun: shadow.querySelector('[data-hud-rerun]') as HTMLButtonElement,
+    more: shadow.querySelector('[data-hud-more]') as HTMLButtonElement,
+    moreMenu: shadow.querySelector('[data-hud-more-menu]') as HTMLElement,
+    continueFrom: shadow.querySelector(
+      '[data-hud-continue]',
+    ) as HTMLButtonElement,
+    rerunMenu: shadow.querySelector(
+      '[data-hud-rerun-menu]',
+    ) as HTMLButtonElement,
+    copyFailure: shadow.querySelector(
+      '[data-hud-copy-failure]',
+    ) as HTMLButtonElement,
+    moreClose: shadow.querySelector(
+      '[data-hud-more-close]',
+    ) as HTMLButtonElement,
     highlight: shadow.querySelector('[data-hud-highlight]') as HTMLElement,
     recorder: shadow.querySelector('[data-hud-recorder]') as HTMLElement,
     record: shadow.querySelector(

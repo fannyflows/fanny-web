@@ -177,11 +177,12 @@ function field(opts: {
   type?: string;
   hint?: string;
   autocomplete?: string;
+  enterkeyhint?: string;
   suffix?: string;
 }): string {
   const input = `<input data-testid="${opts.testid}" type="${opts.type ?? 'text'}" value="${esc(opts.value ?? '')}" placeholder="${esc(opts.hint ?? '')}" ${
     opts.autocomplete ? `autocomplete="${opts.autocomplete}"` : ''
-  } />`;
+  } ${opts.enterkeyhint ? `enterkeyhint="${opts.enterkeyhint}"` : ''} />`;
   if (opts.suffix) {
     return `<label class="field"><span>${esc(opts.label)}</span><span class="field-suffix">${input}${icon(opts.suffix, 18)}</span></label>`;
   }
@@ -343,6 +344,7 @@ function loginView(): string {
           value: loginEmail,
           type: 'email',
           autocomplete: 'username',
+          enterkeyhint: 'next',
         })}
         ${field({
           testid: 'passwordField',
@@ -350,6 +352,7 @@ function loginView(): string {
           value: loginPassword,
           type: 'password',
           autocomplete: 'current-password',
+          enterkeyhint: 'done',
         })}
         ${loginError ? `<p class="error" data-testid="loginError">${esc(loginError)}</p>` : ''}
         ${btn(t('action.signIn'), {
@@ -504,6 +507,7 @@ function boardView(): string {
           testid: 'noteField',
           label: t('field.note'),
           value: state.note,
+          enterkeyhint: 'done',
         })}
         ${btn(t('action.markDone'), {
           testid: 'doneButton',
@@ -568,6 +572,7 @@ function scheduleView(): string {
           label: t('field.visitDate'),
           value: state.visitDate,
           hint: 'YYYY-MM-DD',
+          enterkeyhint: 'next',
         })}
         ${selectField({
           testid: 'visitSlotField',
@@ -580,6 +585,7 @@ function scheduleView(): string {
           label: t('field.reference'),
           value: state.visitRef,
           hint: 'FD-0000',
+          enterkeyhint: 'done',
         })}
         ${btn(t('action.bookVisit'), {
           testid: 'bookVisitButton',
@@ -951,6 +957,13 @@ function detailEnterClass(key: string): string {
 
 function render(): void {
   if (!rootEl) return;
+  const active = document.activeElement;
+  const focusedId =
+    active instanceof HTMLElement ? active.getAttribute('data-testid') : null;
+  const selection =
+    active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement
+      ? active.selectionStart
+      : null;
   applyChrome();
   if (state.resetTick !== seenResetTick) {
     seenResetTick = state.resetTick;
@@ -987,6 +1000,20 @@ function render(): void {
   rootEl.innerHTML =
     html + demoCardHtml() + launchPill + breakSheet() + dialogHtml;
   bind();
+  if (focusedId) {
+    const again = rootEl.querySelector(
+      `[data-testid="${focusedId}"]`,
+    ) as HTMLElement | null;
+    again?.focus();
+    if (
+      selection != null &&
+      (again instanceof HTMLInputElement ||
+        again instanceof HTMLTextAreaElement)
+    ) {
+      again.setSelectionRange(selection, selection);
+    }
+    again?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 }
 
 function DEFAULT_FALLBACK(id: string): Job | undefined {
@@ -1016,6 +1043,11 @@ function bind(): void {
   const password = $('passwordField') as HTMLInputElement | null;
   password?.addEventListener('input', () => {
     loginPassword = password.value;
+  });
+  email?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    password?.focus();
   });
   password?.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
@@ -1060,11 +1092,13 @@ function bind(): void {
     hideLaunchBusy();
     state.demoAvailable = false;
     state.breakOpen = true;
+    history.pushState({ route: 'break' }, '');
     notify();
   });
   $('breakTheAppButton')?.addEventListener('click', () => {
     hideLaunchBusy();
     state.breakOpen = true;
+    history.pushState({ route: 'break' }, '');
     notify();
   });
   $('flowsButton')?.addEventListener('click', () => {
@@ -1077,7 +1111,8 @@ function bind(): void {
       if (event.target !== event.currentTarget) return;
       hideLaunchBusy();
       state.breakOpen = false;
-      notify();
+      if (history.state?.route === 'break') history.back();
+      else notify();
     });
   $('breakLabReset')?.addEventListener('click', () => {
     hideLaunchBusy();
@@ -1085,7 +1120,8 @@ function bind(): void {
     state.labFlakySync = false;
     state.labOffline = false;
     state.breakOpen = false;
-    notify();
+    if (history.state?.route === 'break') history.back();
+    else notify();
   });
   const arm = (
     key: string,
@@ -1099,7 +1135,8 @@ function bind(): void {
       if (flag === 'flaky') state.labFlakySync = true;
       if (flag === 'offline') state.labOffline = true;
       state.breakOpen = false;
-      notify();
+      if (history.state?.route === 'break') history.back();
+      else notify();
       breakFlowHandler?.(flowId);
     });
   };
@@ -1136,10 +1173,14 @@ function bind(): void {
   note?.addEventListener('input', () => {
     state.note = note.value;
   });
+  note?.addEventListener('focus', () => {
+    note.scrollIntoView({ block: 'nearest' });
+  });
   $('doneButton')?.addEventListener('click', () => {
     if (state.done.length === 0) return;
     const noteText = state.note.trim();
     const headline = noteText || state.done[0]!.title;
+    history.pushState({ route: 'dialog' }, '');
     dialogHtml = `<div class="sheet-backdrop dialog-mode"><div class="sheet confirm-dialog" role="dialog">
       <h2>${esc(t('board.confirmTitle'))}</h2>
       <p>Finish “${esc(headline)}” at ${esc(state.site)} with ${state.done.length} job${state.done.length === 1 ? '' : 's'}?</p>
@@ -1155,6 +1196,7 @@ function bind(): void {
         ?.addEventListener('click', () => {
           dialogHtml = '';
           notify();
+          if (history.state?.route === 'dialog') history.back();
         });
       rootEl
         ?.querySelector('[data-dialog-button="primary"]')
@@ -1162,6 +1204,7 @@ function bind(): void {
           state.doneLine = `Done: ${headline} · ${state.site}`;
           dialogHtml = '';
           notify();
+          if (history.state?.route === 'dialog') history.back();
         });
     });
   });
@@ -1254,6 +1297,11 @@ function bind(): void {
   visitDate?.addEventListener('input', () => {
     state.visitDate = visitDate.value;
   });
+  visitDate?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    ($('visitRefField') as HTMLInputElement | null)?.focus();
+  });
   const slot = $('visitSlotField') as HTMLSelectElement | null;
   slot?.addEventListener('change', () => {
     state.visitSlot = slot.value;
@@ -1261,6 +1309,11 @@ function bind(): void {
   const visitRef = $('visitRefField') as HTMLInputElement | null;
   visitRef?.addEventListener('input', () => {
     state.visitRef = visitRef.value;
+  });
+  visitRef?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    $('bookVisitButton')?.click();
   });
   $('bookVisitButton')?.addEventListener('click', () => {
     if (!state.visitDate.trim()) return;
@@ -1381,46 +1434,75 @@ function bind(): void {
   }
 }
 
+let dragGhost: HTMLElement | null = null;
+
+function clearDragGhost(): void {
+  dragGhost?.remove();
+  dragGhost = null;
+  document
+    .querySelector('[data-testid="laneDone"]')
+    ?.classList.remove('drop-hover');
+}
+
 function bindJobDrag(row: HTMLElement): void {
   row.addEventListener('pointerdown', (event) => {
     if (event.button != null && event.button !== 0) return;
     draggingId = row.dataset.job ?? null;
     dragArmed = false;
     window.clearTimeout(dragTimer);
+    const startX = event.clientX;
+    const startY = event.clientY;
     dragTimer = window.setTimeout(() => {
       dragArmed = true;
       row.classList.add('dragging');
+      clearDragGhost();
+      dragGhost = row.cloneNode(true) as HTMLElement;
+      dragGhost.classList.add('drag-ghost');
+      dragGhost.style.left = `${startX - 40}px`;
+      dragGhost.style.top = `${startY - 16}px`;
+      document.body.append(dragGhost);
     }, 250);
-  });
-  const clear = () => {
-    window.clearTimeout(dragTimer);
-    row.classList.remove('dragging');
-  };
-  row.addEventListener('pointerup', clear);
-  row.addEventListener('pointercancel', () => {
-    clear();
-    draggingId = null;
-    dragArmed = false;
+    const onMove = (move: PointerEvent) => {
+      if (!dragArmed) {
+        const dx = move.clientX - startX;
+        const dy = move.clientY - startY;
+        if (dx * dx + dy * dy > 18 * 18) {
+          window.clearTimeout(dragTimer);
+          draggingId = null;
+        }
+        return;
+      }
+      if (!dragGhost) return;
+      dragGhost.style.left = `${move.clientX - 40}px`;
+      dragGhost.style.top = `${move.clientY - 16}px`;
+      const lane = document.querySelector('[data-testid="laneDone"]');
+      const hit = document.elementFromPoint(move.clientX, move.clientY);
+      lane?.classList.toggle('drop-hover', Boolean(hit && lane.contains(hit)));
+    };
+    const onUp = (up: PointerEvent) => {
+      window.clearTimeout(dragTimer);
+      row.classList.remove('dragging');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      const lane = document.querySelector('[data-testid="laneDone"]');
+      const hit = document.elementFromPoint(up.clientX, up.clientY);
+      const overDone = Boolean(dragArmed && lane && hit && lane.contains(hit));
+      const job = state.catalog.find((item) => item.id === draggingId);
+      clearDragGhost();
+      draggingId = null;
+      dragArmed = false;
+      if (overDone && job) {
+        suppressJobClick = true;
+        markDone(job);
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
   });
 }
 
 function bindLaneDrop(lane: HTMLElement | null): void {
   if (!lane) return;
-  const drop = () => {
-    if (!dragArmed || !draggingId) {
-      draggingId = null;
-      dragArmed = false;
-      return;
-    }
-    const job = state.catalog.find((item) => item.id === draggingId);
-    draggingId = null;
-    dragArmed = false;
-    if (job) {
-      suppressJobClick = true;
-      markDone(job);
-    }
-  };
-  lane.addEventListener('pointerup', drop);
   lane.addEventListener('pointerenter', () => {
     if (dragArmed) lane.classList.add('drop-hover');
   });
@@ -1433,23 +1515,46 @@ function bindInboxSwipe(row: HTMLElement): void {
   let startX = 0;
   let startY = 0;
   let tracking = false;
+  let dx = 0;
   row.addEventListener('pointerdown', (event) => {
     startX = event.clientX;
     startY = event.clientY;
     tracking = true;
+    dx = 0;
+    row.style.transition = 'none';
   });
+  row.addEventListener('pointermove', (event) => {
+    if (!tracking) return;
+    dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (Math.abs(dx) < Math.abs(dy)) return;
+    row.style.transform = `translateX(${dx}px)`;
+    row.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 180));
+  });
+  const settle = (commit: boolean) => {
+    row.style.transition = 'transform 180ms ease, opacity 180ms ease';
+    if (!commit) {
+      row.style.transform = '';
+      row.style.opacity = '';
+      return;
+    }
+    const id = row.dataset.testid?.replace('inboxRow_', '');
+    row.style.transform = `translateX(${dx < 0 ? -120 : 120}%)`;
+    row.style.opacity = '0';
+    if (id) archiveMessage(id);
+  };
   row.addEventListener('pointerup', (event) => {
     if (!tracking) return;
     tracking = false;
-    const dx = event.clientX - startX;
+    dx = event.clientX - startX;
     const dy = event.clientY - startY;
-    if (dx < -72 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      const id = row.dataset.testid?.replace('inboxRow_', '');
-      if (id) archiveMessage(id);
-    }
+    const commit = Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.2;
+    settle(commit);
   });
   row.addEventListener('pointercancel', () => {
+    if (!tracking) return;
     tracking = false;
+    settle(false);
   });
 }
 
@@ -1492,6 +1597,12 @@ export function mountApp(root: HTMLElement): void {
   applyChrome();
   subscribe(render);
   window.addEventListener('popstate', () => {
+    if (state.breakOpen || dialogHtml) {
+      state.breakOpen = false;
+      dialogHtml = '';
+      notify();
+      return;
+    }
     if (state.route.name === 'job' || state.route.name === 'site') goShell();
   });
   const relayout = () => notify();
