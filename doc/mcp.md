@@ -1,25 +1,33 @@
 # MCP bridge
 
-`fanny-web-mcp` is the web companion of Flutter
+`@fannyflows/mcp` is the web companion of Flutter
 [`fanny_mcp`](https://github.com/fannyflows/fanny/tree/main/packages/fanny_mcp).
 It is a stdio MCP server. Coding agents call the same tool names as on
 Flutter; the page talks to Fanny Web over a loopback WebSocket.
 
 ## Layout
 
-| Piece                    | Role                                                     |
-| ------------------------ | -------------------------------------------------------- |
-| `fanny-web-mcp` (`mcp/`) | Node stdio server + loopback WebSocket hub               |
-| `fanny-web/mcp-bridge`   | Tree-shakeable in-page client; load only behind a flag   |
-| Field desk example       | Connects when `?fannyMcp=` and `?fannyMcpToken=` are set |
+| Piece                        | Role                                                     |
+| ---------------------------- | -------------------------------------------------------- |
+| `@fannyflows/mcp` (`mcp/`)   | Node stdio server + loopback WebSocket hub               |
+| `@fannyflows/web/mcp-bridge` | Tree-shakeable in-page client; load only behind a flag   |
+| Field desk example           | Connects when `?fannyMcp=` and `?fannyMcpToken=` are set |
 
 MCP server dependencies (`@modelcontextprotocol/sdk`, `ws`, `zod`) live only
-in `mcp/`. They never enter the browser bundle or the published `fanny-web`
-package. Do not import `fanny-web/mcp-bridge` in production user builds.
+in `mcp/`. They never enter the browser bundle or the published `@fannyflows/web`
+package. Do not import `@fannyflows/web/mcp-bridge` in production user builds.
 
 ## Install
 
-`fanny-web-mcp` is not on npm yet. Run it from a clone of this repository:
+Once published:
+
+```sh
+npm install -g @fannyflows/mcp
+fanny-mcp --allow-mutations --bridge-uri-file=.fanny-mcp-uri
+# alias: fanny-web-mcp
+```
+
+From a clone of this repository:
 
 ```sh
 npm ci
@@ -29,8 +37,9 @@ npm run mcp -- --allow-mutations --bridge-uri-file=.fanny-mcp-uri
 # same as: node mcp/dist/cli.js --allow-mutations --bridge-uri-file=.fanny-mcp-uri
 ```
 
-The published `fanny-web` package includes the in-page `fanny-web/mcp-bridge`
+The published `@fannyflows/web` package includes the in-page `@fannyflows/web/mcp-bridge`
 entry only. It does not ship the Node MCP server binary or its dependencies.
+See also [releasing.md](./releasing.md).
 
 ## Quick start on Field desk
 

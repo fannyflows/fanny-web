@@ -10,7 +10,7 @@ export type BridgeOptions = {
   outlineBudgetMs: number;
 };
 
-export const bridgeUsage = `Usage: fanny-web-mcp [options]
+export const bridgeUsage = `Usage: fanny-mcp [options]
 
 Stdio MCP server for Fanny Web. Binds a loopback WebSocket (127.0.0.1) that
 the page connects to when Fanny is enabled.

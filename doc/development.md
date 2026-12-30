@@ -26,10 +26,11 @@ npm run check:pack
 | `npm run example:dev`  | Serve the vanilla example app                         |
 | `npm run build:demo`   | Static demo folder under `examples/vanilla/dist-demo` |
 | `npm run test:e2e`     | Build the adapter, then Chromium / WebKit checks      |
-| `npm run mcp`          | Run `fanny-web-mcp` (after `npm run build:mcp`)       |
+| `npm run mcp`          | Run `fanny-mcp` (after `npm run build:mcp`)       |
 
 The SDK package has **no runtime dependencies** and does not ship `mcp/` or a
-`fanny-web-mcp` bin. The private package under `mcp/` (`fanny-web-mcp`) owns
+`fanny-mcp` bin (alias `fanny-web-mcp`). The package under `mcp/` (`@fannyflows/mcp`) owns
 `@modelcontextprotocol/sdk`, `ws`, `zod`, and the CLI. Schema validation is a
 small hand-written walker over the vendored `schema/1.0.json`. Conformance
 fixtures live under `conformance/cases/` (copied from the public format repo).
+See [releasing.md](./releasing.md) for npm publish steps.

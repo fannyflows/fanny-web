@@ -1,0 +1,66 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: npm publish
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        run: npm ci
+
+      - name: Install MCP server
+        run: npm ci --prefix mcp
+
+      - name: Verify tag matches package versions
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          EXPECTED="${TAG#v}"
+          ROOT_VERSION="$(node -p "require('./package.json').version")"
+          MCP_VERSION="$(node -p "require('./mcp/package.json').version")"
+          if [ "$ROOT_VERSION" != "$EXPECTED" ] || [ "$MCP_VERSION" != "$EXPECTED" ]; then
+            echo "Tag $TAG expects version $EXPECTED; got @fannyflows/web@$ROOT_VERSION and @fannyflows/mcp@$MCP_VERSION"
+            exit 1
+          fi
+          echo "Publishing @fannyflows/web@$ROOT_VERSION and @fannyflows/mcp@$MCP_VERSION"
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Pack boundaries
+        run: npm run check:pack
+
+      - name: Publish @fannyflows/web
+        run: npm publish --provenance --access public
+
+      - name: Publish @fannyflows/mcp
+        run: npm publish --prefix mcp --provenance --access public

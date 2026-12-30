@@ -1,7 +1,7 @@
 /**
  * Playwright adapter for Fanny Flow Format 1.0.
  *
- * Import from `fanny-web/playwright` in tests only. The adapter injects the
+ * Import from `@fannyflows/web/playwright` in tests only. The adapter injects the
  * in-page runner for the duration of a Playwright run. It does not mount the
  * HUD and must not ship to end users.
  */
@@ -80,7 +80,7 @@ function runtimeSource(): string {
     }
   }
   throw new Error(
-    'Missing playwright-page.global.js. Run `npm run build` before using fanny-web/playwright.',
+    'Missing playwright-page.global.js. Run `npm run build` before using @fannyflows/web/playwright.',
   );
 }
 

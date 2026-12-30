@@ -12,7 +12,7 @@ project notes that would clutter that page.
 - [DOM driver](./dom.md) — finders, `ui.*` actions, password masking
 - [HUD](./hud.md) — run overlay, highlight, pause / step / stop
 - [Example app](./example.md) — Field desk screens, vendored flows, and the static demo
-- [MCP bridge](./mcp.md) — `fanny-web-mcp` stdio server and in-page bridge client
+- [MCP bridge](./mcp.md) — `@fannyflows/mcp` stdio server and in-page bridge client
 - [Web mapping](./web-mapping.md) — `data-testid`, CSS selectors, Flutter-only finders
 - [Development](./development.md) — scripts, tooling, and local checks
 - [Feature flag](./feature-flag.md) — why Fanny must stay gated

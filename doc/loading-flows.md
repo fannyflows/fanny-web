@@ -1,6 +1,6 @@
 # Loading and validating flows
 
-`fanny-web` loads and validates
+`@fannyflows/web` loads and validates
 [Fanny Flow Format 1.0](https://fannyflows.dev/spec/) catalogs, expands
 `ui.runFlow`, interpolates `$` tokens, and evaluates `require` / `expect`
 assertions. The step runner and DOM driver then execute those flows on the
@@ -9,7 +9,7 @@ page. See [Running flows](./runner.md) and [DOM driver](./dom.md).
 ## Load a catalog
 
 ```ts
-import { loadCatalog, CatalogValidationError } from 'fanny-web';
+import { loadCatalog, CatalogValidationError } from '@fannyflows/web';
 
 try {
   const { catalog, version, warning } = loadCatalog(jsonStringOrObject);
@@ -40,7 +40,7 @@ Use `validateCatalog(source)` when you only want the issue list (no throw).
 ## Expand shared flows
 
 ```ts
-import { expandFlow } from 'fanny-web';
+import { expandFlow } from '@fannyflows/web';
 
 const main = catalog.flows.find((f) => f.id === 'checkout')!;
 const runnable = expandFlow(main, catalog);
@@ -60,7 +60,7 @@ import {
   evaluateRequire,
   extractFields,
   applyExtract,
-} from 'fanny-web';
+} from '@fannyflows/web';
 
 const random = createRandom(42);
 const params = interpolate(step.params, {

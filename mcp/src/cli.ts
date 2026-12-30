@@ -20,7 +20,7 @@ async function main(args: string[]): Promise<void> {
   } catch (error) {
     const message =
       error instanceof FormatError ? error.message : String(error);
-    process.stderr.write(`fanny-web-mcp: ${message}\n${bridgeUsage}`);
+    process.stderr.write(`fanny-mcp: ${message}\n${bridgeUsage}`);
     process.exitCode = 64;
     return;
   }
@@ -31,7 +31,7 @@ async function main(args: string[]): Promise<void> {
     writeBridgeUriFile(options.uriFile, hub.uriWithToken);
   }
   process.stderr.write(
-    `fanny-web-mcp listening on ${hub.uri} (token required)\n`,
+    `fanny-mcp listening on ${hub.uri} (token required)\n`,
   );
 
   const shutdown = async () => {

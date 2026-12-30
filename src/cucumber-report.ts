@@ -188,7 +188,7 @@ function meta(): Envelope {
       name: 'Fanny',
       version: CUCUMBER_IMPLEMENTATION_VERSION,
     },
-    runtime: { name: 'fanny-web' },
+    runtime: { name: '@fannyflows/web' },
     os: { name: osName() },
     cpu: { name: 'unknown' },
   };

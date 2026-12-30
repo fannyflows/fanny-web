@@ -20,7 +20,7 @@ import {
   runFannyFlow,
   runFannyCatalog,
   loadFannyCatalog,
-} from 'fanny-web/playwright';
+} from '@fannyflows/web/playwright';
 ```
 
 Build the package first when you run from a clone (`npm run build`).
@@ -29,7 +29,7 @@ Build the package first when you run from a clone (`npm run build`).
 
 ```ts
 import { test, expect } from '@playwright/test';
-import { runFannyFlow } from 'fanny-web/playwright';
+import { runFannyFlow } from '@fannyflows/web/playwright';
 import catalog from './flows.json';
 
 test('checkout', async ({ page }) => {
@@ -91,6 +91,6 @@ Each call returns `result` (`FlowRunResult`), `report` (`JsonReport`),
 
 ## Safety
 
-Call the adapter from Playwright tests. Do not import `fanny-web/playwright`
+Call the adapter from Playwright tests. Do not import `@fannyflows/web/playwright`
 from the production app, and do not turn the in-app runner on for end users.
 See [feature-flag.md](./feature-flag.md).

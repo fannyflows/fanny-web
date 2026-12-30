@@ -4,7 +4,7 @@
 results. Password values stay `***` because the runner already masks them.
 
 ```ts
-import { toJsonReport, toJunitReport, exportToPlaywright } from 'fanny-web';
+import { toJsonReport, toJunitReport, exportToPlaywright } from '@fannyflows/web';
 
 const result = await runner.runFlow('checkout');
 const json = toJsonReport(result);

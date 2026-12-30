@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Packaging: npm package names are `@fannyflows/web` and `@fannyflows/mcp`
+  (CLI `fanny-mcp`, alias `fanny-web-mcp`); subpaths
+  `@fannyflows/web/playwright` and `@fannyflows/web/mcp-bridge`.
+- Packaging: npm release readiness — package metadata/author, publishable
+  `@fannyflows/mcp`, SDK tarball without source maps, tag-only Trusted
+  Publishing workflow, and maintainer release notes (still at `0.0.0`, not
+  published).
 - HUD Tools: Inspect finders, Accessibility X-Ray, and Ghost finger match
   Flutter — Tools popover layout, finder copy chips, issue overlay with
   Touch / Label / Contrast filters, and an On-by-default ghost finger for
@@ -31,7 +38,7 @@ All notable changes to this project will be documented in this file.
   bar stays on the bottom edge and extends behind the floating toolbar
 - Example: the Starting demo… pill hides as soon as the HUD mounts (and on
   stop, finish, error, or navigation), matching Flutter `DemoLaunchFeedback`
-- Playwright: `fanny-web/playwright` runs Format 1.0 flows on a Playwright
+- Playwright: `@fannyflows/web/playwright` runs Format 1.0 flows on a Playwright
   page with `runFannyFlow`, `runFannyCatalog`, and `loadFannyCatalog`.
   Playwright is an optional peer dependency. The adapter injects the existing
   runner and returns the same JSON and JUnit reports. CI runs the Field desk
@@ -54,7 +61,7 @@ All notable changes to this project will be documented in this file.
 - Demo: Field desk fills the viewport from the top (no page intro above the
   app), matching the Flutter live demo. SEO stays in `<head>` plus a
   `<noscript>` description — no CSS-hidden copy
-- MCP: `fanny-web-mcp` stdio server and tree-shakeable `fanny-web/mcp-bridge`
+- MCP: `@fannyflows/mcp` stdio server and tree-shakeable `@fannyflows/web/mcp-bridge`
   page client. The page connects to a loopback WebSocket (`127.0.0.1` + token)
   when Fanny is on. Tools mirror Flutter `fanny_mcp` (`fanny_ping`,
   `fanny_outline`, `fanny_catalog`, `fanny_step`, `fanny_run`, `fanny_run_all`,
@@ -62,9 +69,9 @@ All notable changes to this project will be documented in this file.
   read-only; `--allow-mutations` enables writes. App text is framed as
   untrusted data. `fanny_shot` uses the host `captureScreenshot` hook or
   reports unsupported
-- Packaging: published `fanny-web` ships `fanny-web/mcp-bridge` only — no
+- Packaging: published `@fannyflows/web` ships `@fannyflows/web/mcp-bridge` only — no
   `bin`, no `mcp/` server files, no MCP runtime deps. Private `mcp/` package
-  owns `fanny-web-mcp` and its Node dependencies; run from the repo with
+  owns `@fannyflows/mcp` and its Node dependencies; run from the repo with
   `npm run mcp` until that package is published. CI `npm run check:pack`
   asserts the split
 - Docs: [doc/mcp.md](./doc/mcp.md), [README.md](./README.md)
@@ -162,7 +169,7 @@ All notable changes to this project will be documented in this file.
   `$random.*` with seeded `createRandom`
 - `evaluateRequire` / `evaluateExpect` / `extractFields` / `applyExtract`
 - End-user docs: [doc/loading-flows.md](./doc/loading-flows.md)
-- Initial TypeScript package skeleton (`fanny-web` `0.0.0`)
+- Initial TypeScript package skeleton (`@fannyflows/web` `0.0.0`)
 - ESM + CJS builds with type declarations via tsup
 - Vitest (jsdom), ESLint, Prettier, and GitHub Actions CI
 - Placeholder host stub: `FANNY_FLOW_FORMAT_VERSION` and `createFannyWeb`

@@ -25,7 +25,7 @@ import {
   DEFAULT_WEB_FINDER_CONFIG,
   FLUTTER_ONLY_FINDER_KEYS,
   isFlutterOnlyFinderKey,
-} from 'fanny-web';
+} from '@fannyflows/web';
 
 DEFAULT_WEB_FINDER_CONFIG.testIdAttribute; // 'data-testid'
 isFlutterOnlyFinderKey('type'); // true

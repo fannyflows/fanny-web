@@ -57,7 +57,15 @@ export default defineConfig(({ mode }) => ({
   },
   resolve: {
     alias: {
-      'fanny-web': resolve(root, '../../src/index.ts'),
+      '@fannyflows/web/mcp-bridge': resolve(
+        root,
+        '../../src/mcp-bridge/index.ts',
+      ),
+      '@fannyflows/web/playwright': resolve(
+        root,
+        '../../src/playwright/index.ts',
+      ),
+      '@fannyflows/web': resolve(root, '../../src/index.ts'),
     },
   },
   server: {

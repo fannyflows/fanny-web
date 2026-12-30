@@ -1,9 +1,9 @@
 {
-  "name": "fanny-web",
+  "name": "@fannyflows/web",
   "version": "0.0.0",
   "description": "Run declarative, deterministic JSON UI flows inside your web app — no LLM, behind a dev flag",
   "license": "MIT",
-  "author": "Juan Solo <juansoilan@gmail.com>",
+  "author": "Juan SOLO <juansoilan@users.noreply.github.com>",
   "homepage": "https://fannyflows.dev",
   "repository": {
     "type": "git",
@@ -32,6 +32,9 @@
   "sideEffects": false,
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -66,7 +69,8 @@
     "schema",
     "LICENSE",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "!dist/**/*.map"
   ],
   "scripts": {
     "build": "npm run build:playwright && npm run build --prefix mcp",

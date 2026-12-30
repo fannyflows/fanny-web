@@ -169,7 +169,7 @@ export async function startFannyWebMcpServer(
     : ' Mutations are disabled; restart the bridge with `--allow-mutations` to enable actions.';
 
   const server = new McpServer(
-    { name: 'fanny-web-mcp', version: BRIDGE_VERSION },
+    { name: '@fannyflows/mcp', version: BRIDGE_VERSION },
     {
       instructions:
         'Fanny Web MCP bridge. Read-only unless --allow-mutations was enabled. ' +
@@ -269,7 +269,7 @@ export async function startFannyWebMcpServer(
           'Run one registered action against the live screen. Finder fields go inside params. Compact mode includes a stable screen snapshot; snapshot=false skips it. The first snapshot is the full outline; later snapshots are a diff against the stored screen unless outline=full. While a recording runs, a successful step is recorded.',
         inputSchema: {
           action: z.string(),
-          params: z.record(z.unknown()).optional(),
+          params: z.record(z.string(), z.unknown()).optional(),
           expect: z
             .array(
               z

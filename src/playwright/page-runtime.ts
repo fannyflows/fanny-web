@@ -1,5 +1,5 @@
 /**
- * In-page runtime injected by `fanny-web/playwright`.
+ * In-page runtime injected by `@fannyflows/web/playwright`.
  * Reuses the existing runner and DOM driver. No HUD.
  */
 import { loadCatalog } from '../catalog.js';

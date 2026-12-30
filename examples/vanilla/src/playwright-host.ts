@@ -4,7 +4,7 @@ import { registerFieldDeskActions } from './handlers.js';
 import { resetToHome } from './state.js';
 
 /**
- * Lets `fanny-web/playwright` register Field desk actions on the injected
+ * Lets `@fannyflows/web/playwright` register Field desk actions on the injected
  * runner. Loaded only when the Fanny flag is on.
  */
 export function installPlaywrightHost(): void {
