@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadCatalog } from '../catalog.js';
+import type { FlowRunResult } from '../runner/types.js';
 import {
   createFlowRunnerPage,
   type FlowRunnerListItem,
@@ -77,6 +79,79 @@ describe('createFlowRunnerPage', () => {
     expect(root.querySelector('[data-flow="sign_in"]')).toBeNull();
     (root.querySelector('[data-runner-run-all]') as HTMLButtonElement).click();
     expect(onRun).toHaveBeenCalledWith(['smoke']);
+    page.destroy();
+  });
+
+  it('downloads a Cucumber file from the Run All summary', () => {
+    const { catalog } = loadCatalog({
+      flows: [
+        {
+          id: 'smoke',
+          name: 'Smoke',
+          steps: [{ id: 'tap', name: 'Tap', action: 'app.ping' }],
+        },
+      ],
+    });
+    const run: FlowRunResult = {
+      status: 'pass',
+      flow: catalog.flows[0]!,
+      seed: 1,
+      timestamp: '1',
+      durationMs: 40,
+      vars: {},
+      steps: [
+        {
+          stepId: 'tap',
+          stepName: 'Tap',
+          action: 'app.ping',
+          outcome: 'success',
+          result: {},
+          extracted: {},
+          resolvedParams: {},
+          durationMs: 40,
+          attempt: 0,
+        },
+      ],
+    };
+    const downloads: string[] = [];
+    const createObjectURL = vi.fn(() => 'blob:cucumber');
+    const revokeObjectURL = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function mockClick(this: HTMLAnchorElement) {
+        downloads.push(this.download);
+      });
+
+    const page = createFlowRunnerPage({
+      enabled: true,
+      flows: () => flows,
+      onRun: () => {},
+    });
+    page.open();
+    page.showRunAllSummary({
+      results: [
+        {
+          id: 'smoke',
+          name: 'Smoke',
+          outcome: 'passed',
+          stepTotal: 1,
+          durationMs: 40,
+        },
+      ],
+      elapsedMs: 40,
+      total: 1,
+      runs: [run],
+    });
+    const root = shadowOf();
+    const button = root.querySelector(
+      '[data-runner-summary-export]',
+    ) as HTMLButtonElement;
+    expect(button.textContent).toBe('Export Cucumber');
+    button.click();
+    expect(downloads[0]).toMatch(/^fanny-run-all-\d{8}-\d{6}\.ndjson$/);
+    expect(createObjectURL).toHaveBeenCalled();
+    click.mockRestore();
     page.destroy();
   });
 });

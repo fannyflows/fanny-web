@@ -5,6 +5,9 @@
  * grouped rows, and Run All.
  */
 
+import { cucumberBatchFileName, toCucumberReport } from '../cucumber-report.js';
+import type { FlowRunResult } from '../runner/types.js';
+
 export type FlowRunnerStep = {
   name: string;
   group?: string;
@@ -49,6 +52,8 @@ export type FlowRunnerSummary = {
   elapsedMs: number;
   stoppedAfter?: number;
   total: number;
+  /** Full runs, used to write the Cucumber file the summary can download. */
+  runs?: FlowRunResult[];
 };
 
 export type FlowRunnerPage = {
@@ -379,6 +384,14 @@ footer.dock {
 .summary h2 { margin: 0 0 8px; font-size: 18px; }
 .summary p { margin: 0 0 12px; color: var(--muted-strong); }
 .summary li { margin: 0 0 6px; }
+.summary .export {
+  display: flex; justify-content: flex-start; margin-top: 4px;
+}
+.summary .export button {
+  min-height: 36px; padding: 0 4px; border: 0; background: transparent;
+  color: var(--blue); cursor: pointer; font: inherit; font-size: 13px;
+}
+.summary .export button:disabled { opacity: 0.6; cursor: default; }
 .summary .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .summary button {
   min-height: 36px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--line);
@@ -462,6 +475,8 @@ export function createFlowRunnerPage(
   let dockMenu = false;
   const outcomes = new Map<string, FlowRunnerOutcome>();
   let summaryHtml = '';
+  let summaryReport: string | null = null;
+  let summaryExporting = false;
   let noticeTimer: number | undefined;
 
   const hostLabel = options.hostLabel ?? 'Host';
@@ -846,7 +861,27 @@ export function createFlowRunnerPage(
     const target = event.target as HTMLElement;
     if (target.closest('[data-runner-summary-close]')) {
       summaryHtml = '';
+      summaryReport = null;
+      summaryExporting = false;
       render();
+      return;
+    }
+    if (target.closest('[data-runner-summary-export]')) {
+      if (!summaryReport || summaryExporting) return;
+      const button = shadow.querySelector(
+        '[data-runner-summary-export]',
+      ) as HTMLButtonElement | null;
+      summaryExporting = true;
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Exporting…';
+      }
+      downloadRunFile(doc, cucumberBatchFileName(), summaryReport);
+      summaryExporting = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Export Cucumber';
+      }
       return;
     }
     if (target.closest('[data-runner-summary-copy]')) {
@@ -1012,10 +1047,16 @@ export function createFlowRunnerPage(
     showFlow(id) {
       selectedId = id;
       summaryHtml = '';
+      summaryReport = null;
+      summaryExporting = false;
       host.hidden = false;
       render();
     },
     showRunAllSummary(summary) {
+      summaryReport = summary.runs?.length
+        ? toCucumberReport(summary.runs, { elapsedMs: summary.elapsedMs })
+        : null;
+      summaryExporting = false;
       const passed = summary.results.filter(
         (row) => row.outcome === 'passed',
       ).length;
@@ -1076,6 +1117,13 @@ export function createFlowRunnerPage(
               return `<li>${escapeHtml(row.name)} · ${steps}${detail}</li>`;
             })
             .join('')}</ul>
+          ${
+            summaryReport
+              ? `<div class="export"><button type="button" data-runner-summary-export${
+                  summaryExporting ? ' disabled' : ''
+                }>${summaryExporting ? 'Exporting…' : 'Export Cucumber'}</button></div>`
+              : ''
+          }
           <div class="actions">
             <button type="button" data-runner-summary-copy data-copy="${escapeHtml(failures.length ? failCopy : copy)}">${copyLabel}</button>
             <button type="button" class="primary" data-runner-summary-close>Close</button>
@@ -1099,4 +1147,24 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** Hand the NDJSON to the browser as a download, matching Flutter web. */
+function downloadRunFile(
+  doc: Document,
+  fileName: string,
+  contents: string,
+): void {
+  const view = doc.defaultView;
+  if (!view) return;
+  const blob = new Blob([contents], { type: 'application/x-ndjson' });
+  const url = view.URL.createObjectURL(blob);
+  const anchor = doc.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.rel = 'noopener';
+  doc.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  view.URL.revokeObjectURL(url);
 }

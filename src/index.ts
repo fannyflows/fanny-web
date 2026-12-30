@@ -80,6 +80,14 @@ export type { FlutterOnlyFinderKey, WebFinderConfig } from './web.js';
 
 export { toJsonReport, toJunitReport } from './reports.js';
 export type { JsonReport, JsonReportRun, JsonReportStep } from './reports.js';
+export {
+  CUCUMBER_IMPLEMENTATION_VERSION,
+  CUCUMBER_PROTOCOL_VERSION,
+  cucumberBatchFileName,
+  cucumberFileNameFor,
+  toCucumberReport,
+} from './cucumber-report.js';
+export type { CucumberReportOptions } from './cucumber-report.js';
 export { exportToPlaywright } from './playwright-export.js';
 export type { PlaywrightExportOptions } from './playwright-export.js';
 
