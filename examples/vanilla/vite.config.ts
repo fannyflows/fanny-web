@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
-const DEMO_TITLE = 'Fanny Web demo – run UI flows in the browser';
+/** Must match the hand-edited head on https://fannyflows.dev/demo/web/. */
+const DEMO_TITLE = 'Fanny Web demo – Field desk for non-Flutter web apps';
 const DEMO_DESCRIPTION =
-  'Run declarative, deterministic JSON UI flows inside a web app. No LLM. Sample flows and the run HUD, behind a development flag.';
+  'Field desk is the Fanny Web live demo: the Flutter example ported to the web. Same amber theme, navigation, and screens as Flutter; dark mode, Follow pace, and the same 22 flow catalogs. For non-Flutter web apps.';
 const DEMO_CANONICAL = 'https://fannyflows.dev/demo/web/';
 const DEMO_IMAGE = 'https://fannyflows.dev/images/fanny-og.png';
 

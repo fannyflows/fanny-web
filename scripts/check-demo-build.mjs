@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Confirm the static demo build can be served from a subdirectory and
- * includes public SEO tags in <head> (and a <noscript> description), without
- * a visible page intro above Field desk.
+ * includes the same public SEO tags / noscript copy as
+ * https://fannyflows.dev/demo/web/.
  * Usage: node scripts/check-demo-build.mjs
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -12,6 +12,13 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'examples', 'vanilla', 'dist-demo');
 const indexPath = join(outDir, 'index.html');
+
+/** Locked to the published demo page head / noscript (assets may differ). */
+const DEMO_TITLE = 'Fanny Web demo – Field desk for non-Flutter web apps';
+const DEMO_DESCRIPTION =
+  'Field desk is the Fanny Web live demo: the Flutter example ported to the web. Same amber theme, navigation, and screens as Flutter; dark mode, Follow pace, and the same 22 flow catalogs. For non-Flutter web apps.';
+const DEMO_CANONICAL = 'https://fannyflows.dev/demo/web/';
+const DEMO_IMAGE = 'https://fannyflows.dev/images/fanny-og.png';
 
 if (!existsSync(indexPath)) {
   console.error(`Missing ${indexPath}. Run npm run build:demo first.`);
@@ -41,51 +48,88 @@ if (!/<html[^>]*\slang="en"/i.test(html)) {
   fail('dist-demo/index.html is missing lang="en" on <html>.');
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 const requiredHead = [
+  ['title', new RegExp(`<title>${escapeRegExp(DEMO_TITLE)}</title>`)],
   [
-    'title',
-    /<title>\s*Fanny Web demo – run UI flows in the browser\s*<\/title>/,
+    'meta description',
+    new RegExp(
+      `<meta\\s+name="description"\\s+content="${escapeRegExp(DEMO_DESCRIPTION)}"`,
+    ),
   ],
-  ['meta description', /<meta\s+name="description"\s+content="[^"]+"/i],
   [
     'canonical',
-    /<link\s+rel="canonical"\s+href="https:\/\/fannyflows\.dev\/demo\/web\/"/i,
+    new RegExp(
+      `<link\\s+rel="canonical"\\s+href="${escapeRegExp(DEMO_CANONICAL)}"`,
+    ),
   ],
-  ['og:title', /<meta\s+property="og:title"\s+content="[^"]+"/i],
-  ['og:description', /<meta\s+property="og:description"\s+content="[^"]+"/i],
+  ['og:type', /<meta\s+property="og:type"\s+content="website"/],
+  [
+    'og:title',
+    new RegExp(
+      `<meta\\s+property="og:title"\\s+content="${escapeRegExp(DEMO_TITLE)}"`,
+    ),
+  ],
+  [
+    'og:description',
+    new RegExp(
+      `<meta\\s+property="og:description"\\s+content="${escapeRegExp(DEMO_DESCRIPTION)}"`,
+    ),
+  ],
   [
     'og:url',
-    /<meta\s+property="og:url"\s+content="https:\/\/fannyflows\.dev\/demo\/web\/"/i,
+    new RegExp(
+      `<meta\\s+property="og:url"\\s+content="${escapeRegExp(DEMO_CANONICAL)}"`,
+    ),
   ],
   [
     'og:image',
-    /<meta\s+property="og:image"\s+content="https:\/\/fannyflows\.dev\/images\/fanny-og\.png"/i,
+    new RegExp(
+      `<meta\\s+property="og:image"\\s+content="${escapeRegExp(DEMO_IMAGE)}"`,
+    ),
   ],
-  ['twitter:card', /<meta\s+name="twitter:card"\s+content="[^"]+"/i],
-  ['twitter:title', /<meta\s+name="twitter:title"\s+content="[^"]+"/i],
+  [
+    'twitter:card',
+    /<meta\s+name="twitter:card"\s+content="summary_large_image"/,
+  ],
+  [
+    'twitter:title',
+    new RegExp(
+      `<meta\\s+name="twitter:title"\\s+content="${escapeRegExp(DEMO_TITLE)}"`,
+    ),
+  ],
   [
     'twitter:description',
-    /<meta\s+name="twitter:description"\s+content="[^"]+"/i,
+    new RegExp(
+      `<meta\\s+name="twitter:description"\\s+content="${escapeRegExp(DEMO_DESCRIPTION)}"`,
+    ),
   ],
   [
     'twitter:image',
-    /<meta\s+name="twitter:image"\s+content="https:\/\/fannyflows\.dev\/images\/fanny-og\.png"/i,
+    new RegExp(
+      `<meta\\s+name="twitter:image"\\s+content="${escapeRegExp(DEMO_IMAGE)}"`,
+    ),
   ],
 ];
 
 for (const [label, pattern] of requiredHead) {
   if (!pattern.test(head)) {
-    fail(`dist-demo/index.html <head> is missing ${label}.`);
+    fail(`dist-demo/index.html <head> is missing or wrong ${label}.`);
   }
 }
 
-if (!/<noscript\b[^>]*>[\s\S]*?<\/noscript>/i.test(body)) {
+const noscriptMatch = body.match(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/i);
+if (!noscriptMatch) {
   fail('dist-demo/index.html body is missing a <noscript> description.');
 }
-
-if (!/<noscript\b[^>]*>[\s\S]*JSON UI flows[\s\S]*?<\/noscript>/i.test(body)) {
+const noscriptInner = noscriptMatch[1].trim();
+const expectedNoscript = `<p>${DEMO_DESCRIPTION}</p>`;
+if (noscriptInner !== expectedNoscript) {
   fail(
-    'dist-demo/index.html <noscript> must describe the demo for non-JS crawlers.',
+    `dist-demo/index.html <noscript> must be exactly:\n${expectedNoscript}\nGot:\n${noscriptInner}`,
   );
 }
 
@@ -132,5 +176,5 @@ if (!existsSync(assetsDir) || readdirSync(assetsDir).length === 0) {
 }
 
 console.log(
-  `Demo build is self-contained with relative asset paths (${assetRefs.length} references), head SEO tags, and no visible intro.`,
+  `Demo build matches published SEO title/description/canonical/OG/Twitter and noscript; relative assets ok (${assetRefs.length} refs).`,
 );
