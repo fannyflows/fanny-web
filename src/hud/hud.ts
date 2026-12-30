@@ -17,8 +17,13 @@ import type {
   StepRunResult,
 } from '../runner/types.js';
 import type { FannyFlow, FannyStep } from '../types.js';
+import { createA11yXrayOverlay } from './a11y-xray.js';
+import { createFinderInspectorOverlay } from './finder-inspector.js';
+import { createGhostFingerOverlay, ghostFingerActive } from './ghost-finger.js';
 import {
+  iconAccessibilityNew,
   iconAssessment,
+  iconBackHand,
   iconCheck,
   iconCircle,
   iconClose,
@@ -29,6 +34,8 @@ import {
   iconPlay,
   iconRefresh,
   iconReplay,
+  iconSearch,
+  iconSpeed,
   iconStop,
   iconTune,
   setIcon,
@@ -81,6 +88,9 @@ export type FannyHud = {
   /** Current pace (mutable when `paceControl` is on). */
   pace: UiFlowPace;
   setPace(pace: UiFlowPace): void;
+  /** Ghost finger preference (Follow only; Demo forces on, Fast forces off). */
+  showGhostFinger: boolean;
+  setShowGhostFinger(on: boolean): void;
   /** Pause/step gate for runner and DOM pace delays. */
   waitPaceGate(signal: AbortSignal): Promise<void>;
   /** Demo loop flag (ignored unless pace is `demo`). */
@@ -142,8 +152,11 @@ export function createHud(options: CreateHudOptions): FannyHud {
   const doc = options.document ?? document;
   const showPace = Boolean(options.paceControl);
   let currentPace: UiFlowPace = options.pace ?? 'fast';
+  let showGhostFinger = true;
   let demoLoop = Boolean(options.demoLoop);
   const timingOverrides = options.paceTimings;
+  let inspecting = false;
+  let a11yXray = false;
 
   const host = doc.createElement('div');
   host.setAttribute(HOST_ATTR, '');
@@ -166,6 +179,21 @@ export function createHud(options: CreateHudOptions): FannyHud {
   doc.body.append(narration);
 
   const ui = bindUi(shadow);
+  const ghost = createGhostFingerOverlay(doc);
+  const inspector = createFinderInspectorOverlay(doc, {
+    onExit: () => {
+      inspecting = false;
+      inspector.setActive(false);
+      render();
+    },
+  });
+  const xray = createA11yXrayOverlay(doc, {
+    onExit: () => {
+      a11yXray = false;
+      xray.setActive(false);
+      render();
+    },
+  });
   let paused = false;
   let stepOnce = false;
   let running = false;
@@ -327,10 +355,12 @@ export function createHud(options: CreateHudOptions): FannyHud {
       'aria-label',
       expanded ? 'Collapse list' : 'Expand list',
     );
-    ui.toolsPanel.hidden = !toolsOpen || !showPace;
+    ui.toolsPanel.hidden = !toolsOpen;
     ui.tools.setAttribute('aria-pressed', toolsOpen ? 'true' : 'false');
     ui.tools.classList.toggle('active', toolsOpen);
     setIcon(ui.tools, iconTune);
+    syncToolsPanel();
+    ghost.setVisible(ghostFingerActive(currentPace, showGhostFinger));
 
     ui.pause.disabled = !running;
     ui.pause.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
@@ -346,7 +376,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
     setIcon(ui.rerun, iconReplay);
     // Finished chrome keeps Tools, matching Flutter. Narrow still hides the
     // chevron so the trailing actions stay on screen.
-    ui.tools.hidden = !showPace;
+    ui.tools.hidden = false;
     ui.chevron.hidden = showingSummary && narrow;
     ui.retry.hidden = !recovering;
     ui.view.hidden = !recovering;
@@ -494,7 +524,9 @@ export function createHud(options: CreateHudOptions): FannyHud {
       ui.highlight.classList.remove('fade');
       ui.highlight.classList.toggle(
         'tap-cue',
-        currentPace === 'demo' && event.step.action === 'ui.tap',
+        currentPace === 'demo' &&
+          event.step.action === 'ui.tap' &&
+          !ghostFingerActive(currentPace, showGhostFinger),
       );
       highlightTarget = findTarget(event.step, doc);
       running = true;
@@ -506,6 +538,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
         setNarration(null);
       }
       render();
+      placeGhostAtTarget();
       const signal = controller?.signal;
       if (signal) {
         await waitIfPaused(signal);
@@ -531,6 +564,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
         }
       }
       render();
+      placeGhostAtTarget();
     },
     async onStepEnd(event: StepEndEvent) {
       results = [...results, event.result];
@@ -551,6 +585,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       } else {
         highlightTarget = undefined;
         ui.highlight.classList.remove('fade', 'tap-cue');
+        ghost.hide();
       }
       render();
     },
@@ -561,6 +596,7 @@ export function createHud(options: CreateHudOptions): FannyHud {
       stepOnce = false;
       highlightTarget = undefined;
       ui.highlight.classList.remove('fade', 'tap-cue');
+      ghost.hide();
       setNarration(null);
       ui.status.dataset.final = event.result.status;
       results = event.result.steps;
@@ -656,8 +692,47 @@ export function createHud(options: CreateHudOptions): FannyHud {
       bindPress(button as HTMLElement, () => {
         const value = button.getAttribute('data-pace');
         if (value === 'follow' || value === 'fast' || value === 'demo') {
-          toolsOpen = false;
           hud.setPace(value);
+        }
+      });
+    }
+  }
+  if (ui.inspectToggle) {
+    bindPress(ui.inspectToggle, () => {
+      inspecting = !inspecting;
+      if (inspecting) {
+        a11yXray = false;
+        xray.setActive(false);
+        toolsOpen = false;
+        inspector.setActive(true);
+      } else {
+        inspector.setActive(false);
+      }
+      render();
+    });
+  }
+  if (ui.a11yToggle) {
+    bindPress(ui.a11yToggle, () => {
+      a11yXray = !a11yXray;
+      if (a11yXray) {
+        inspecting = false;
+        inspector.setActive(false);
+        toolsOpen = false;
+        xray.setActive(true);
+      } else {
+        xray.setActive(false);
+      }
+      render();
+    });
+  }
+  if (ui.ghost) {
+    for (const button of ui.ghost.querySelectorAll('button')) {
+      bindPress(button as HTMLElement, () => {
+        if (currentPace !== 'follow') return;
+        const value = button.getAttribute('data-ghost');
+        if (value === 'on' || value === 'off') {
+          showGhostFinger = value === 'on';
+          render();
         }
       });
     }
@@ -785,6 +860,14 @@ export function createHud(options: CreateHudOptions): FannyHud {
     setPace(pace) {
       currentPace = pace;
       if (pace !== 'demo') setNarration(null);
+      if (pace === 'fast') ghost.hide();
+      render();
+    },
+    get showGhostFinger() {
+      return showGhostFinger;
+    },
+    setShowGhostFinger(on) {
+      showGhostFinger = on;
       render();
     },
     waitPaceGate(signal) {
@@ -971,6 +1054,9 @@ export function createHud(options: CreateHudOptions): FannyHud {
         onViewport,
       );
       narrowMq?.removeEventListener?.('change', onViewport);
+      inspector.destroy();
+      xray.destroy();
+      ghost.destroy();
       narration.remove();
       host.remove();
     },
@@ -990,6 +1076,99 @@ export function createHud(options: CreateHudOptions): FannyHud {
     box.style.left = `${rect.left - pad}px`;
     box.style.width = `${Math.max(rect.width + pad * 2, 8)}px`;
     box.style.height = `${Math.max(rect.height + pad * 2, 8)}px`;
+  }
+
+  function placeGhostAtTarget(): void {
+    if (!ghostFingerActive(currentPace, showGhostFinger)) {
+      ghost.hide();
+      return;
+    }
+    if (!highlightTarget || !highlightTarget.isConnected) {
+      ghost.hide();
+      return;
+    }
+    const rect = highlightTarget.getBoundingClientRect();
+    ghost.showAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+
+  function syncToolsPanel(): void {
+    if (ui.inspectToggle) {
+      ui.inspectToggle.classList.toggle('active', inspecting);
+      ui.inspectToggle.setAttribute(
+        'aria-pressed',
+        inspecting ? 'true' : 'false',
+      );
+      const label = ui.inspectToggle.querySelector('[data-tools-label]');
+      if (label) {
+        label.textContent = inspecting ? 'Exit Inspect' : 'Inspect finders';
+      }
+      const icon = ui.inspectToggle.querySelector('[data-tools-icon]');
+      if (icon instanceof HTMLElement) setIcon(icon, iconSearch);
+      const check = ui.inspectToggle.querySelector('[data-tools-check]');
+      if (check instanceof HTMLElement) {
+        check.hidden = !inspecting;
+        if (inspecting) setIcon(check, iconCheck);
+      }
+    }
+    if (ui.a11yToggle) {
+      ui.a11yToggle.classList.toggle('active', a11yXray);
+      ui.a11yToggle.setAttribute('aria-pressed', a11yXray ? 'true' : 'false');
+      const label = ui.a11yToggle.querySelector('[data-tools-label]');
+      if (label) {
+        label.textContent = a11yXray
+          ? 'Exit A11y X-Ray'
+          : 'Accessibility X-Ray';
+      }
+      const icon = ui.a11yToggle.querySelector('[data-tools-icon]');
+      if (icon instanceof HTMLElement) setIcon(icon, iconAccessibilityNew);
+      const check = ui.a11yToggle.querySelector('[data-tools-check]');
+      if (check instanceof HTMLElement) {
+        check.hidden = !a11yXray;
+        if (a11yXray) setIcon(check, iconCheck);
+      }
+    }
+    if (ui.paceIcon) setIcon(ui.paceIcon, iconSpeed);
+    if (ui.ghostIcon) setIcon(ui.ghostIcon, iconBackHand);
+    if (ui.pace) {
+      ui.pace.hidden = !showPace;
+      const paceRow = ui.pace.closest(
+        '[data-tools-pace-row]',
+      ) as HTMLElement | null;
+      if (paceRow) paceRow.hidden = !showPace;
+      for (const button of ui.pace.querySelectorAll('button')) {
+        const value = button.getAttribute('data-pace');
+        const selected = value === currentPace;
+        button.classList.toggle('selected', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      }
+    }
+    if (ui.ghost) {
+      const followOnly = currentPace === 'follow';
+      const demoFixed = currentPace === 'demo';
+      const on = demoFixed || (followOnly && showGhostFinger);
+      const ghostRow = ui.ghost.closest(
+        '[data-tools-ghost-row]',
+      ) as HTMLElement | null;
+      if (ghostRow) {
+        ghostRow.classList.toggle('muted', !followOnly);
+        const label = ghostRow.querySelector('[data-tools-ghost-label]');
+        if (label) {
+          label.textContent = demoFixed
+            ? 'Ghost finger (Demo)'
+            : followOnly
+              ? 'Ghost finger'
+              : 'Ghost finger (Follow)';
+        }
+      }
+      ui.ghost.classList.toggle('disabled', !followOnly);
+      for (const button of ui.ghost.querySelectorAll('button')) {
+        const value = button.getAttribute('data-ghost');
+        const selected = (value === 'on' && on) || (value === 'off' && !on);
+        button.classList.toggle('selected', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        (button as HTMLButtonElement).disabled = !followOnly;
+      }
+    }
   }
 
   render();
@@ -1043,6 +1222,8 @@ function disabledHud(): FannyHud {
     hooks: {},
     pace: 'fast',
     setPace() {},
+    showGhostFinger: true,
+    setShowGhostFinger() {},
     waitPaceGate() {
       return Promise.resolve();
     },
@@ -1476,6 +1657,50 @@ function styleSheet(doc: Document): HTMLStyleElement {
       overflow: auto;
       -webkit-overflow-scrolling: touch;
     }
+    .tools-mode {
+      display: flex; align-items: center; gap: 10px; width: 100%;
+      padding: 8px; border: 0; border-radius: ${HudMetrics.radiusCompact}px;
+      background: transparent; color: inherit; font: inherit; text-align: left;
+      cursor: pointer;
+    }
+    .tools-mode.active { background: rgba(37, 99, 235, 0.18); }
+    .tools-mode .tools-icon,
+    .tools-pref .tools-icon,
+    .tools-mode .tools-check {
+      display: grid; place-content: center; width: 16px; height: 16px;
+      flex: 0 0 auto;
+    }
+    .tools-mode .tools-icon svg,
+    .tools-pref .tools-icon svg,
+    .tools-mode .tools-check svg { width: 16px; height: 16px; display: block; }
+    .tools-mode.active .tools-icon,
+    .tools-mode .tools-check { color: ${HudColors.highlight}; }
+    .tools-mode .tools-label { flex: 1; min-width: 0; font-weight: 600; }
+    .tools-divider {
+      height: 1px; margin: 6px 0; background: rgba(255,255,255,0.16); border: 0;
+    }
+    .tools-pref {
+      display: flex; align-items: center; gap: 10px; min-height: 36px;
+      padding: 0 8px;
+    }
+    .tools-pref.muted { opacity: 0.55; }
+    .tools-pref .tools-label { flex: 1; min-width: 0; font-weight: 600; }
+    .tools-seg {
+      display: inline-flex; border-radius: ${HudMetrics.radiusCompact}px;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .tools-seg.disabled { opacity: 0.55; }
+    .tools-seg button {
+      min-width: 56px; height: 28px; border: 0; background: transparent;
+      color: inherit; font: 600 11px/1 ui-sans-serif, system-ui, sans-serif;
+      cursor: pointer; padding: 0 8px;
+    }
+    .tools-seg button.selected,
+    .tools-seg button[aria-pressed="true"] {
+      background: ${HudColors.highlight}; color: #fff;
+    }
+    .tools-seg button:disabled { cursor: default; }
     .bar {
       position: relative;
       z-index: 3;
@@ -1678,32 +1903,6 @@ function styleSheet(doc: Document): HTMLStyleElement {
     }
     .step-mark { display: inline-block; min-width: 1.1em; }
     .step-meta { color: ${HudColors.stepsMuted}; white-space: nowrap; }
-    .tools-label {
-      margin: 0 0 6px;
-      font-weight: 600;
-      color: rgba(255,255,255,0.9);
-    }
-    .pace {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-    .pace button {
-      font: 600 12px/1.2 ui-sans-serif, system-ui, sans-serif;
-      color: ${HudColors.overlayForeground};
-      background: transparent;
-      border: 1px solid rgba(255,255,255,0.28);
-      border-radius: ${HudMetrics.radiusCompact}px;
-      padding: 8px 10px;
-      min-height: 36px;
-      cursor: pointer;
-    }
-    .pace button.selected,
-    .pace button[aria-pressed="true"] {
-      background: ${HudColors.highlight};
-      border-color: ${HudColors.highlight};
-      color: ${HudColors.overlayForeground};
-    }
     .recorder {
       margin-top: 0;
       background: ${OVERLAY_BG};
@@ -1768,11 +1967,33 @@ function panel(
         <ol data-hud-results></ol>
       </div>
       <div class="tools-panel" data-hud-tools-panel hidden>
-        <p class="tools-label">Pace</p>
-        <div class="pace" data-hud-pace role="group" aria-label="Pace"${paceControl ? '' : ' hidden'}>
-          <button type="button" data-pace="follow">Follow</button>
-          <button type="button" data-pace="fast">Fast</button>
-          <button type="button" data-pace="demo">Demo</button>
+        <button type="button" class="tools-mode" data-hud-inspect-toggle aria-pressed="false">
+          <span class="tools-icon" data-tools-icon></span>
+          <span class="tools-label" data-tools-label>Inspect finders</span>
+          <span class="tools-check" data-tools-check hidden></span>
+        </button>
+        <button type="button" class="tools-mode" data-hud-a11y-toggle aria-pressed="false">
+          <span class="tools-icon" data-tools-icon></span>
+          <span class="tools-label" data-tools-label>Accessibility X-Ray</span>
+          <span class="tools-check" data-tools-check hidden></span>
+        </button>
+        <hr class="tools-divider" />
+        <div class="tools-pref" data-tools-pace-row${paceControl ? '' : ' hidden'}>
+          <span class="tools-icon" data-hud-pace-icon></span>
+          <span class="tools-label">Pace</span>
+          <div class="tools-seg" data-hud-pace role="group" aria-label="Pace">
+            <button type="button" data-pace="follow">Follow</button>
+            <button type="button" data-pace="fast">Fast</button>
+            <button type="button" data-pace="demo">Demo</button>
+          </div>
+        </div>
+        <div class="tools-pref" data-tools-ghost-row>
+          <span class="tools-icon" data-hud-ghost-icon></span>
+          <span class="tools-label" data-tools-ghost-label>Ghost finger</span>
+          <div class="tools-seg" data-hud-ghost role="group" aria-label="Ghost finger">
+            <button type="button" data-ghost="off">Off</button>
+            <button type="button" data-ghost="on">On</button>
+          </div>
         </div>
       </div>
       <div class="bar">
@@ -1849,6 +2070,19 @@ function bindUi(shadow: ShadowRoot) {
     results: shadow.querySelector('[data-hud-results]') as HTMLOListElement,
     stepsPanel: shadow.querySelector('[data-hud-steps-panel]') as HTMLElement,
     toolsPanel: shadow.querySelector('[data-hud-tools-panel]') as HTMLElement,
+    inspectToggle: shadow.querySelector(
+      '[data-hud-inspect-toggle]',
+    ) as HTMLButtonElement | null,
+    a11yToggle: shadow.querySelector(
+      '[data-hud-a11y-toggle]',
+    ) as HTMLButtonElement | null,
+    paceIcon: shadow.querySelector(
+      '[data-hud-pace-icon]',
+    ) as HTMLElement | null,
+    ghostIcon: shadow.querySelector(
+      '[data-hud-ghost-icon]',
+    ) as HTMLElement | null,
+    ghost: shadow.querySelector('[data-hud-ghost]') as HTMLElement | null,
     liveCaption: shadow.querySelector('[data-hud-live-caption]') as HTMLElement,
     progress: shadow.querySelector('[data-hud-progress]') as HTMLElement,
     progressTrack: shadow.querySelector(

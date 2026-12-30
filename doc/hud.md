@@ -33,15 +33,15 @@ The chrome mirrors Flutter `UiFlowHud`: dark overlay painted as background
 alpha (Flutter `overlaySurface` @ surface alpha, not whole-widget opacity)
 (`#1A1A1A`), highlight `#2563EB`, 6px corners, a 44px bar with drag grip,
 status, optional batch badge, Tools / Pause / Stop, an expandable steps
-panel above the bar, and Pace (Follow / Fast / Demo) inside Tools. Follow
-shows a collapsed live caption (`Step N/M · name`); Demo uses a lower-third
-narration and a tap cue on `ui.tap`. Pause collapses the steps panel like
+panel above the bar, and Tools with Inspect finders, Accessibility X-Ray,
+Pace (Follow / Fast / Demo), and Ghost finger (Off / On). Follow shows a
+collapsed live caption (`Step N/M · name`); Demo uses a lower-third
+narration and a ghost finger on taps. Pause collapses the steps panel like
 Flutter. Web keeps a Step control (not on Flutter) and a Finished summary
 with Close / Details on narrow screens.
 
-Flutter-only (not on web): Inspect finders, Accessibility X-Ray, Ghost
-finger toggle, Time Machine / filmstrip, Demo chrome-hide, selector repair,
-View results / Rerun, batch issues panel.
+Flutter-only (not on web): Time Machine / filmstrip, Demo chrome-hide,
+selector repair, View results / Rerun, batch issues panel.
 
 ## Pace
 
@@ -63,9 +63,16 @@ starts, then shows:
 - the current flow name and step detail (`N/M · step name`)
 - the full step list (pending / running / done) when expanded
 - a highlight around the current target element
-- Tools (Pace), Pause / Resume, Step, and Stop
+- Tools (Inspect finders, Accessibility X-Ray, Pace, Ghost finger), Pause /
+  Resume, Step, and Stop
 - Follow live caption when the bar is collapsed
-- Demo narration and tap cue when pace is Demo
+- Demo narration and ghost finger when pace is Demo
+- Inspect finders: tap a control to see ranked Format 1.0 finders and copy
+  as `ui.tap` / `ui.waitFor` / `ui.readText`
+- Accessibility X-Ray: issue boxes for touch targets under 48px, missing
+  labels, and contrast, with Touch / Label / Contrast filters
+- Ghost finger: animated circle at the tap point on Follow (toggleable,
+  default On) and Demo; Fast forces it off
 
 Pause and Step hold the runner in `onStepStart` (and during pace delays).
 Stop aborts the `AbortSignal` passed to the current `run()` callback. Wrap

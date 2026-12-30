@@ -515,6 +515,24 @@ describe('createHud', () => {
     hud.destroy();
   });
 
+  it('Tools lists Inspect, Accessibility X-Ray, Pace, and Ghost finger', () => {
+    const hud = createHud({ enabled: true, paceControl: true });
+    const host = document.querySelector('[data-fanny-hud]') as HTMLElement;
+    host.hidden = false;
+    const root = shadowOf();
+    (root.querySelector('[data-hud-tools]') as HTMLButtonElement).click();
+    const panel = root.querySelector('[data-hud-tools-panel]') as HTMLElement;
+    expect(panel.hidden).toBe(false);
+    expect(panel.textContent).toContain('Inspect finders');
+    expect(panel.textContent).toContain('Accessibility X-Ray');
+    expect(panel.textContent).toContain('Pace');
+    expect(panel.textContent).toContain('Ghost finger');
+    expect(root.querySelector('[data-hud-inspect-toggle]')).toBeTruthy();
+    expect(root.querySelector('[data-hud-a11y-toggle]')).toBeTruthy();
+    expect(root.querySelector('[data-hud-ghost]')).toBeTruthy();
+    hud.destroy();
+  });
+
   it('shows a pace switch and demo narration for caption', async () => {
     document.body.innerHTML = `<button data-testid="go">Go</button>`;
     const hud = createHud({

@@ -99,12 +99,13 @@ Details: [doc/dom.md](./doc/dom.md). Mapping constants:
 ## HUD
 
 `createHud({ enabled })` shows a Flutter-aligned run HUD (grip, steps
-panel, Tools / Pace, Pause, Stop) while a flow runs, plus step and close
-on web. When a run ends it shows a Finished summary per flow. It mounts
-only when the flag is on, docks at the bottom with page padding so content
-stays visible. Pass `pace` / `paceControl` for Follow /
-Fast / Demo (default Fast). `recorder: true` adds a recorder that turns
-clicks and typing into Format 1.0 steps. Details: [doc/hud.md](./doc/hud.md).
+panel, Tools with Inspect finders / Accessibility X-Ray / Pace / Ghost
+finger, Pause, Stop) while a flow runs, plus step and close on web. When
+a run ends it shows a Finished summary per flow. It mounts only when the
+flag is on, docks at the bottom with page padding so content stays
+visible. Pass `pace` / `paceControl` for Follow / Fast / Demo (default
+Fast). `recorder: true` adds a recorder that turns clicks and typing into
+Format 1.0 steps. Details: [doc/hud.md](./doc/hud.md).
 
 ## Example app
 

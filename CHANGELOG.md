@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- HUD Tools: Inspect finders, Accessibility X-Ray, and Ghost finger match
+  Flutter — Tools popover layout, finder copy chips, issue overlay with
+  Touch / Label / Contrast filters, and an On-by-default ghost finger for
+  Follow / Demo.
 - Runner summary: Export Cucumber downloads a Cucumber Messages `.ndjson`
   file for the batch, matching Flutter.
 - Example: Field desk behavior matches Flutter for Record, runner return
