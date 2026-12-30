@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Packaging: npm release readiness — package metadata/author, publishable
+  `fanny-web-mcp`, SDK tarball without source maps, tag-only Trusted
+  Publishing workflow, and maintainer release notes (still at `0.0.0`, not
+  published).
 - HUD Tools: Inspect finders, Accessibility X-Ray, and Ghost finger match
   Flutter — Tools popover layout, finder copy chips, issue overlay with
   Touch / Label / Contrast filters, and an On-by-default ghost finger for

@@ -123,11 +123,12 @@ the host `smoke` flow (Host badge) and `host_smoke`, matching Flutter
 
 ## MCP bridge
 
-`fanny-web-mcp` is a stdio MCP server (private package under `mcp/`, not on
-npm yet — run `npm run mcp` from a clone). Agents get the same tools as
-Flutter `fanny_mcp`. The page loads `fanny-web/mcp-bridge` only behind the
-Fanny flag and connects to a loopback WebSocket with a token. Details:
-[doc/mcp.md](./doc/mcp.md).
+`fanny-web-mcp` is a stdio MCP server under `mcp/` (packaged for npm; not
+published until a `v*.*.*` tag). Until then, run `npm run mcp` from a clone.
+Agents get the same tools as Flutter `fanny_mcp`. The page loads
+`fanny-web/mcp-bridge` only behind the Fanny flag and connects to a loopback
+WebSocket with a token. Details: [doc/mcp.md](./doc/mcp.md). Releasing:
+[doc/releasing.md](./doc/releasing.md).
 
 ## Safety
 

@@ -29,7 +29,8 @@ npm run check:pack
 | `npm run mcp`          | Run `fanny-web-mcp` (after `npm run build:mcp`)       |
 
 The SDK package has **no runtime dependencies** and does not ship `mcp/` or a
-`fanny-web-mcp` bin. The private package under `mcp/` (`fanny-web-mcp`) owns
+`fanny-web-mcp` bin. The package under `mcp/` (`fanny-web-mcp`) owns
 `@modelcontextprotocol/sdk`, `ws`, `zod`, and the CLI. Schema validation is a
 small hand-written walker over the vendored `schema/1.0.json`. Conformance
 fixtures live under `conformance/cases/` (copied from the public format repo).
+See [releasing.md](./releasing.md) for npm publish steps.

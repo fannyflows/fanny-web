@@ -1,15 +1,38 @@
 {
   "name": "fanny-web-mcp",
   "version": "0.0.0",
-  "private": true,
   "description": "Stdio MCP server that bridges agents to Fanny Web over a loopback WebSocket",
   "license": "MIT",
+  "author": "Juan SOLO <juansoilan@users.noreply.github.com>",
+  "homepage": "https://fannyflows.dev/web/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fannyflows/fanny-web.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/fannyflows/fanny-web/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "fanny",
+    "fanny-web",
+    "ui-automation",
+    "stdio",
+    "websocket",
+    "qa",
+    "devtools"
+  ],
   "type": "module",
   "bin": {
     "fanny-web-mcp": "./dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE",
+    "!dist/**/*.map"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -23,7 +46,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "ws": "^8.18.0",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

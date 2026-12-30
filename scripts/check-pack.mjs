@@ -10,6 +10,8 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createReadStream } from 'node:fs';
+import { createInterface } from 'node:readline';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const mcpDir = join(root, 'mcp');
@@ -33,6 +35,19 @@ function packJson(cwd) {
   }
   const parsed = JSON.parse(result.stdout);
   return Array.isArray(parsed) ? parsed[0] : parsed;
+}
+
+async function fileHasSourceMappingUrl(absPath) {
+  const stream = createReadStream(absPath, { encoding: 'utf8' });
+  const rl = createInterface({ input: stream, crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (line.includes('sourceMappingURL=')) {
+      rl.close();
+      stream.destroy();
+      return true;
+    }
+  }
+  return false;
 }
 
 const rootPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -77,8 +92,34 @@ if (mcpPkg.name !== 'fanny-web-mcp') {
 if (mcpPkg.bin?.['fanny-web-mcp'] !== './dist/cli.js') {
   fail('mcp/package.json must declare bin fanny-web-mcp -> ./dist/cli.js');
 }
-if (mcpPkg.private !== true) {
-  fail('mcp/package.json must stay private until published separately.');
+if (mcpPkg.private === true) {
+  fail('mcp/package.json must not be private (publishable package).');
+}
+if (mcpPkg.license !== 'MIT') {
+  fail('mcp/package.json must declare license MIT.');
+}
+if (mcpPkg.homepage !== 'https://fannyflows.dev/web/') {
+  fail('mcp/package.json homepage must be https://fannyflows.dev/web/.');
+}
+if (mcpPkg.repository?.directory !== 'mcp') {
+  fail('mcp/package.json repository.directory must be mcp.');
+}
+if (!mcpPkg.bugs?.url) {
+  fail('mcp/package.json must declare bugs.url.');
+}
+if (!Array.isArray(mcpPkg.keywords) || mcpPkg.keywords.length === 0) {
+  fail('mcp/package.json must declare keywords.');
+}
+if (
+  !mcpPkg.author ||
+  !String(mcpPkg.author).includes('juansoilan@users.noreply.github.com')
+) {
+  fail('mcp/package.json author must use juansoilan@users.noreply.github.com.');
+}
+for (const needed of ['dist', 'README.md', 'LICENSE']) {
+  if (!(mcpPkg.files ?? []).includes(needed)) {
+    fail(`mcp/package.json files must include ${needed}.`);
+  }
 }
 for (const name of MCP_RUNTIME_DEPS) {
   if (!(name in (mcpPkg.dependencies ?? {}))) {
@@ -108,10 +149,29 @@ for (const needed of [
   }
 }
 
+const rootMaps = rootPaths.filter((path) => path.endsWith('.map'));
+if (rootMaps.length > 0) {
+  fail(`Root npm pack must not include source maps:\n${rootMaps.join('\n')}`);
+}
+
+for (const path of rootPaths) {
+  if (!/\.(?:[cm]?js)$/.test(path)) continue;
+  const abs = join(root, path);
+  if (await fileHasSourceMappingUrl(abs)) {
+    fail(`Root pack file ${path} must not contain sourceMappingURL.`);
+  }
+}
+
 const mcpPack = packJson(mcpDir);
 const mcpPaths = (mcpPack.files ?? []).map((file) => file.path);
 if (!mcpPaths.includes('dist/cli.js')) {
   fail('mcp npm pack must include dist/cli.js (run npm run build:mcp first).');
+}
+if (!mcpPaths.includes('README.md')) {
+  fail('mcp npm pack must include README.md.');
+}
+if (!mcpPaths.includes('LICENSE')) {
+  fail('mcp npm pack must include LICENSE.');
 }
 if (mcpPack.name !== 'fanny-web-mcp') {
   fail(`mcp npm pack name must be fanny-web-mcp, got ${mcpPack.name}`);
@@ -120,7 +180,20 @@ if (!mcpPkg.bin?.['fanny-web-mcp']) {
   fail('mcp package.json is missing the fanny-web-mcp bin.');
 }
 
+const mcpMaps = mcpPaths.filter((path) => path.endsWith('.map'));
+if (mcpMaps.length > 0) {
+  fail(`mcp npm pack must not include source maps:\n${mcpMaps.join('\n')}`);
+}
+
+for (const path of mcpPaths) {
+  if (!/\.(?:[cm]?js)$/.test(path)) continue;
+  const abs = join(mcpDir, path);
+  if (await fileHasSourceMappingUrl(abs)) {
+    fail(`mcp pack file ${path} must not contain sourceMappingURL.`);
+  }
+}
+
 console.log(
-  `Pack check ok: root tarball has no mcp/ (${rootPaths.length} files); ` +
+  `Pack check ok: root tarball has no mcp/ or maps (${rootPaths.length} files); ` +
     `mcp packs fanny-web-mcp bin with dist/cli.js (${mcpPaths.length} files).`,
 );

@@ -19,7 +19,14 @@ package. Do not import `fanny-web/mcp-bridge` in production user builds.
 
 ## Install
 
-`fanny-web-mcp` is not on npm yet. Run it from a clone of this repository:
+Once published:
+
+```sh
+npm install -g fanny-web-mcp
+fanny-web-mcp --allow-mutations --bridge-uri-file=.fanny-mcp-uri
+```
+
+From a clone of this repository:
 
 ```sh
 npm ci
@@ -31,6 +38,7 @@ npm run mcp -- --allow-mutations --bridge-uri-file=.fanny-mcp-uri
 
 The published `fanny-web` package includes the in-page `fanny-web/mcp-bridge`
 entry only. It does not ship the Node MCP server binary or its dependencies.
+See also [releasing.md](./releasing.md).
 
 ## Quick start on Field desk
 
