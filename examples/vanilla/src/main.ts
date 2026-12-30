@@ -22,7 +22,7 @@ if (!root) throw new Error('Missing #app');
 mountApp(root);
 
 if (isDemoBuild()) {
-  document.title = 'Fanny Web demo – run UI flows in the browser';
+  document.title = 'Fanny Web demo – Field desk for non-Flutter web apps';
 }
 
 declare global {
