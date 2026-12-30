@@ -340,6 +340,7 @@ async function runFlowInternal(args: {
       vars: {},
       error: message,
       durationMs: nowMs() - started,
+      timestamp: args.runOptions.timestamp ?? String(Date.now()),
     };
     await args.hooks.onFlowEnd?.({ result });
     return result;
@@ -352,7 +353,13 @@ async function runFlowInternal(args: {
   let status: FlowRunStatus = 'pass';
   let cancelled = false;
 
-  const timestamp = String(Date.now());
+  const timestamp = args.runOptions.timestamp ?? String(Date.now());
+  const startIndex = Math.max(0, args.runOptions.startIndex ?? 0);
+  for (const prior of args.runOptions.priorSteps ?? []) {
+    completed.push(prior);
+    stepExtracts.push({ ...prior.extracted });
+    applyExtract(vars, prior.extracted);
+  }
 
   const emitEnd = async (
     step: FannyStep,
@@ -892,7 +899,7 @@ async function runFlowInternal(args: {
   };
 
   try {
-    for (let i = 0; i < expanded.steps.length; i++) {
+    for (let i = startIndex; i < expanded.steps.length; i++) {
       if (signal?.aborted) {
         cancelled = true;
         await drainRemaining(i, 'Stopped by cancellation');
@@ -934,6 +941,7 @@ async function runFlowInternal(args: {
     vars: { ...vars },
     error: runError,
     durationMs: nowMs() - started,
+    timestamp,
   };
   await args.hooks.onFlowEnd?.({ result });
   return result;

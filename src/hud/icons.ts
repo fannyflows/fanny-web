@@ -82,6 +82,34 @@ export const iconClose: Glyph = (doc) =>
 export const iconCircle: Glyph = (doc) =>
   svg(doc, '<circle cx="12" cy="12" r="5" fill="currentColor"/>');
 
+/** Flutter `Icons.refresh`. */
+export const iconRefresh: Glyph = (doc) =>
+  svg(
+    doc,
+    '<path fill="currentColor" d="M17.65 6.35A7.95 7.95 0 0 0 12 4V1L7 6l5 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 12.65-5.65z"/>',
+  );
+
+/** Flutter `Icons.assessment_outlined`. */
+export const iconAssessment: Glyph = (doc) =>
+  svg(
+    doc,
+    '<path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 10h2v7H7zm4-3h2v10h-2zm4 6h2v4h-2z"/>',
+  );
+
+/** Flutter `Icons.more_horiz`. */
+export const iconMore: Glyph = (doc) =>
+  svg(
+    doc,
+    '<path fill="currentColor" d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>',
+  );
+
+/** Flutter `Icons.replay`. */
+export const iconReplay: Glyph = (doc) =>
+  svg(
+    doc,
+    '<path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>',
+  );
+
 /** Flutter `Icons.check`. */
 export const iconCheck: Glyph = (doc) =>
   svg(

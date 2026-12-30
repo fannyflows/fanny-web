@@ -18,6 +18,7 @@ function sampleResult(overrides: Partial<FlowRunResult> = {}): FlowRunResult {
     status: 'fail',
     flow: catalog.flows[0]!,
     seed: 7,
+    timestamp: '1',
     durationMs: 1500,
     error: 'Email <missing> & "quoted"',
     vars: { greeting: 'hello' },
