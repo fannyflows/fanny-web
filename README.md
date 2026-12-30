@@ -72,8 +72,9 @@ const result = await runner.runFlow('checkout');
 
 The runner expands `ui.runFlow`, evaluates `require` / `when` / `expect`,
 honours `retry`, `continueOnFail`, `alwaysRun`, and records step outcomes.
-`toJsonReport`, `toJunitReport`, and `exportToPlaywright` turn a result or a
-flow into a report or a Playwright test file.
+`toJsonReport`, `toJunitReport`, `toCucumberReport`, and `exportToPlaywright`
+turn a result or a flow into a report or a Playwright test file. The runner
+summary can download that Cucumber file.
 Details: [doc/runner.md](./doc/runner.md), [doc/reports.md](./doc/reports.md).
 
 ## Playwright

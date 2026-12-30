@@ -197,6 +197,12 @@ test('a passed Smoke run returns to the runner with a Passed result', async ({
   await expect(
     runner.getByRole('heading', { name: 'Run All summary' }),
   ).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await runner.getByRole('button', { name: 'Export Cucumber' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(
+    /^fanny-run-all-\d{8}-\d{6}\.ndjson$/,
+  );
   await runner.locator('[data-runner-summary-close]').click();
   await expect(runner.locator('[data-outcome="passed"] .n')).toHaveText('1');
   await expect(page.locator('[data-fanny-hud]')).toHaveJSProperty(

@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Runner summary: Export Cucumber downloads a Cucumber Messages `.ndjson`
+  file for the batch, matching Flutter.
 - Example: Field desk behavior matches Flutter for Record, runner return
   and Run All summary, browser Back on the runner, Fanny ask/confirm
   dialogs, login focus, inbox swipe, and board drop. The HUD running bar

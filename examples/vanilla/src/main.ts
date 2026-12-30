@@ -140,6 +140,7 @@ if (isFannyEnabled()) {
           results: rows,
           elapsedMs: Date.now() - started,
           total: ids.length,
+          runs: report.results,
           stoppedAfter:
             report.results.length < ids.length
               ? report.results.length
